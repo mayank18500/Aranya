@@ -1,0 +1,103 @@
+package com.example.aranya.data.model
+
+data class TravelPack(
+    val id: String,
+    val name: String,
+    val subtitle: String,
+    val countryRegion: String,
+    val tag: String,
+    val category: String,
+    val description: String,
+    val languages: String = "English • Hindi",
+    val sampleReviewed: String = "18 Apr 2025",
+    val storageNeeded: String = "332 MB free",
+    val isDownloaded: Boolean = false,
+    val isSamplePack: Boolean = false,
+    val modules: List<PackModule> = emptyList()
+) {
+    val totalSelectedSizeMb: Int
+        get() = modules.filter { it.isSelected }.sumOf { it.sizeMb }
+}
+
+data class PackModule(
+    val id: String,
+    val title: String,
+    val description: String,
+    val sizeMb: Int,
+    val isCore: Boolean = false,
+    val isSelected: Boolean = true
+)
+
+enum class CapabilityStatus {
+    READY,
+    PARTIALLY_AVAILABLE,
+    NEEDS_DOWNLOAD
+}
+
+data class OfflineCapability(
+    val id: String,
+    val title: String,
+    val status: CapabilityStatus,
+    val statusLabel: String
+)
+
+enum class MessageSender {
+    USER,
+    ASSISTANT
+}
+
+data class CitationChunk(
+    val section: String,
+    val snippet: String,
+    val packRef: String
+)
+
+data class ChatMessage(
+    val id: String,
+    val sender: MessageSender,
+    val text: String,
+    val timestamp: Long = System.currentTimeMillis(),
+    val citations: List<CitationChunk> = emptyList()
+)
+
+data class EmergencyContact(
+    val title: String,
+    val number: String,
+    val description: String,
+    val instructions: String
+)
+
+data class ChecklistItem(
+    val id: String,
+    val title: String,
+    val detail: String,
+    val category: String,
+    val isCompleted: Boolean = false
+)
+
+data class SafetyTopic(
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val summary: String,
+    val guidelines: List<String>
+)
+
+data class UsefulPhrase(
+    val id: String,
+    val original: String,
+    val script: String,
+    val pronunciation: String,
+    val meaning: String,
+    val category: String
+)
+
+data class UserSettings(
+    val wifiOnlyDownloads: Boolean = true,
+    val selectedLanguage: String = "English",
+    val downloadPreference: String = "Ask before large downloads",
+    val storageUsedMb: Int = 308,
+    val deviceFreeGb: Float = 12.4f,
+    val locationPermissionEnabled: Boolean = false,
+    val themeMode: String = "Light"
+)
