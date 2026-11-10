@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import com.example.aranya.data.repository.LiteRTAssistantRepository
 import com.example.aranya.data.repository.MockAssistantRepository
 import com.example.aranya.data.repository.MockSafetyRepository
 import com.example.aranya.data.repository.MockSettingsRepository
@@ -24,8 +25,13 @@ class MainActivity : ComponentActivity() {
     // TODO: Connect to dependency injection container (e.g. Hilt @AndroidEntryPoint)
     private val travelPackRepository = MockTravelPackRepository()
     private val safetyRepository = MockSafetyRepository()
-    private val assistantRepository = MockAssistantRepository()
+    private val assistantRepository by lazy { LiteRTAssistantRepository(applicationContext) }
     private val settingsRepository = MockSettingsRepository()
+
+    override fun onDestroy() {
+        super.onDestroy()
+        assistantRepository.close()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
