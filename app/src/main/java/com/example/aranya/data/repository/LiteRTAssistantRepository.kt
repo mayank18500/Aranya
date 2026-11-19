@@ -63,9 +63,16 @@ class LiteRTAssistantRepository(
             return@withLock
         }
 
-        // Try GPU backend first, fallback to CPU if OpenCL is not supported on device
-        val loaded = tryInitWithBackend(modelFile.absolutePath, Backend.GPU()) ||
-                tryInitWithBackend(modelFile.absolutePath, Backend.CPU())
+        // Try GPU backend first, fallback to multi-threaded CPU
+        android.util.Log.d("LiteRT", "Attempting initialization with GPU...")
+        var loaded = tryInitWithBackend(modelFile.absolutePath, Backend.GPU())
+        if (!loaded) {
+            val cores = Runtime.getRuntime().availableProcessors()
+            val cpuThreads = (cores - 2).coerceAtLeast(4)
+            android.util.Log.d("LiteRT", "GPU init failed, falling back to CPU with $cpuThreads threads (total cores: $cores)...")
+            loaded = tryInitWithBackend(modelFile.absolutePath, Backend.CPU(threadCount = cpuThreads))
+        }
+        android.util.Log.d("LiteRT", "Model loaded successfully? $loaded")
 
         _isModelLoaded.value = loaded
     }
@@ -78,6 +85,16 @@ class LiteRTAssistantRepository(
                 cacheDir = context.cacheDir.path
             )
             val newEngine = Engine(config).also { it.initialize() }
+            val cleanQwenTemplate = """
+                {%- for message in messages %}
+                <|im_start|>{{ message.role }}
+                {{ message.content }}<|im_end|>
+                {%- endfor %}
+                {%- if add_generation_prompt %}
+                <|im_start|>assistant
+                {%- endif %}
+            """.trimIndent()
+
             val newConv = newEngine.createConversation(
                 ConversationConfig(
                     systemInstruction = Contents.of(
@@ -88,13 +105,16 @@ class LiteRTAssistantRepository(
                         topK = 10,
                         topP = 0.95,
                         temperature = 0.7
-                    )
+                    ),
+                    chatTemplate = cleanQwenTemplate
                 )
             )
             engine = newEngine
             conversationEngine = newConv
+            android.util.Log.d("LiteRT", "Successfully initialized with backend: $backend")
             true
         } catch (e: Exception) {
+            android.util.Log.e("LiteRT", "Failed to init with backend: $backend", e)
             safeRelease()
             false
         }
@@ -147,13 +167,28 @@ class LiteRTAssistantRepository(
                 try {
                     val stream = activeConv.sendMessageAsync(text)
                     val fullText = StringBuilder()
+                    var lastUiUpdate = System.currentTimeMillis()
+
                     stream.collect { chunk ->
                         fullText.append(chunk.toString())
-                        val currentText = fullText.toString()
-                        _conversation.update { list ->
-                            list.map { msg ->
-                                if (msg.id == assistantMsgId) msg.copy(text = currentText) else msg
+                        val now = System.currentTimeMillis()
+                        // Batch UI state updates to at most once every 50ms to prevent recomposition thrashing
+                        if (now - lastUiUpdate > 50) {
+                            lastUiUpdate = now
+                            val currentText = fullText.toString()
+                            _conversation.update { list ->
+                                list.map { msg ->
+                                    if (msg.id == assistantMsgId) msg.copy(text = currentText) else msg
+                                }
                             }
+                        }
+                    }
+
+                    // Final update with the complete text
+                    val currentText = fullText.toString()
+                    _conversation.update { list ->
+                        list.map { msg ->
+                            if (msg.id == assistantMsgId) msg.copy(text = currentText) else msg
                         }
                     }
                 } catch (e: Exception) {
@@ -205,12 +240,22 @@ class LiteRTAssistantRepository(
         scope.launch {
             mutex.withLock {
                 conversationEngine?.close()
+                val cleanQwenTemplate = """
+                    {%- for message in messages %}
+                    <|im_start|>{{ message.role }}
+                    {{ message.content }}<|im_end|>
+                    {%- endfor %}
+                    {%- if add_generation_prompt %}
+                    <|im_start|>assistant
+                    {%- endif %}
+                """.trimIndent()
                 conversationEngine = engine?.createConversation(
                     ConversationConfig(
                         systemInstruction = Contents.of(
                             "You are Aranya, an expert on-device offline travel and wilderness assistant."
                         ),
-                        samplerConfig = SamplerConfig(topK = 10, topP = 0.95, temperature = 0.7)
+                        samplerConfig = SamplerConfig(topK = 10, topP = 0.95, temperature = 0.7),
+                        chatTemplate = cleanQwenTemplate
                     )
                 )
             }
