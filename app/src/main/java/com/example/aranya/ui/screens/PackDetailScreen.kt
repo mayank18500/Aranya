@@ -24,6 +24,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
@@ -46,18 +47,8 @@ import com.example.aranya.data.model.PackModule
 import com.example.aranya.data.repository.TravelPackRepository
 import com.example.aranya.ui.components.AranyaIcons
 import com.example.aranya.ui.components.ScenicBackgroundCanvas
-import com.example.aranya.ui.theme.AranyaCardBorder
-import com.example.aranya.ui.theme.AranyaDivider
-import com.example.aranya.ui.theme.AranyaForestGreen
-import com.example.aranya.ui.theme.AranyaForestGreenDark
-import com.example.aranya.ui.theme.AranyaMintTint
-import com.example.aranya.ui.theme.AranyaMintTintLight
-import com.example.aranya.ui.theme.AranyaSage
-import com.example.aranya.ui.theme.AranyaSurface
-import com.example.aranya.ui.theme.AranyaTextMuted
-import com.example.aranya.ui.theme.AranyaTextPrimary
-import com.example.aranya.ui.theme.AranyaTextSecondary
 import com.example.aranya.ui.theme.SerifFamily
+import com.example.aranya.ui.theme.aranyaColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -79,7 +70,7 @@ fun PackDetailScreen(
 
     if (pack == null) {
         Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("Pack not found")
+            Text("Pack not found", color = MaterialTheme.colorScheme.onSurface)
         }
         return
     }
@@ -126,7 +117,7 @@ fun PackDetailScreen(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(16.dp))
-                            .background(Color.White.copy(alpha = 0.9f))
+                            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f))
                             .padding(horizontal = 12.dp, vertical = 6.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -134,14 +125,14 @@ fun PackDetailScreen(
                                 modifier = Modifier
                                     .size(6.dp)
                                     .clip(CircleShape)
-                                    .background(AranyaForestGreen)
+                                    .background(MaterialTheme.colorScheme.primary)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = "Sample content",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = AranyaForestGreenDark
+                                color = MaterialTheme.aranyaColors.headingGreen
                             )
                         }
                     }
@@ -193,7 +184,7 @@ fun PackDetailScreen(
                     text = pack.description,
                     fontSize = 14.sp,
                     lineHeight = 20.sp,
-                    color = AranyaTextSecondary
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -201,8 +192,8 @@ fun PackDetailScreen(
                 // 2x2 Info Grid Card
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = AranyaSurface,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, AranyaCardBorder),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column {
@@ -216,18 +207,18 @@ fun PackDetailScreen(
                                 Text(
                                     text = "Languages",
                                     fontSize = 11.sp,
-                                    color = AranyaTextMuted
+                                    color = MaterialTheme.aranyaColors.textMuted
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     text = pack.languages,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = AranyaTextPrimary
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                             }
                             VerticalDivider(
-                                color = AranyaDivider,
+                                color = MaterialTheme.aranyaColors.divider,
                                 modifier = Modifier.height(60.dp)
                             )
                             // Quadrant 2: Sample reviewed
@@ -239,19 +230,19 @@ fun PackDetailScreen(
                                 Text(
                                     text = "Sample reviewed",
                                     fontSize = 11.sp,
-                                    color = AranyaTextMuted
+                                    color = MaterialTheme.aranyaColors.textMuted
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     text = pack.sampleReviewed,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = AranyaTextPrimary
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                             }
                         }
 
-                        HorizontalDivider(color = AranyaDivider)
+                        HorizontalDivider(color = MaterialTheme.aranyaColors.divider)
 
                         Row(modifier = Modifier.fillMaxWidth()) {
                             // Quadrant 3: Selected size
@@ -263,18 +254,18 @@ fun PackDetailScreen(
                                 Text(
                                     text = "Selected size",
                                     fontSize = 11.sp,
-                                    color = AranyaTextMuted
+                                    color = MaterialTheme.aranyaColors.textMuted
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     text = "${pack.totalSelectedSizeMb} MB",
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = AranyaForestGreen
+                                    color = MaterialTheme.colorScheme.primary
                                 )
                             }
                             VerticalDivider(
-                                color = AranyaDivider,
+                                color = MaterialTheme.aranyaColors.divider,
                                 modifier = Modifier.height(60.dp)
                             )
                             // Quadrant 4: Storage needed
@@ -286,14 +277,14 @@ fun PackDetailScreen(
                                 Text(
                                     text = "Storage needed",
                                     fontSize = 11.sp,
-                                    color = AranyaTextMuted
+                                    color = MaterialTheme.aranyaColors.textMuted
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     text = pack.storageNeeded,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = AranyaTextPrimary
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                             }
                         }
@@ -305,8 +296,8 @@ fun PackDetailScreen(
                 // Prototype sample notice
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = AranyaMintTintLight,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, AranyaMintTint),
+                    color = MaterialTheme.aranyaColors.mintTintLight,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.aranyaColors.mintTint),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -316,14 +307,14 @@ fun PackDetailScreen(
                         Icon(
                             imageVector = AranyaIcons.Info,
                             contentDescription = null,
-                            tint = AranyaForestGreen,
+                            tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
                             text = "Prototype sample: Sizes and coverage are illustrative, not a live pack offer.",
                             fontSize = 11.sp,
-                            color = AranyaTextSecondary,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             lineHeight = 15.sp
                         )
                     }
@@ -337,7 +328,7 @@ fun PackDetailScreen(
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.3.sp,
-                    color = AranyaSage
+                    color = MaterialTheme.aranyaColors.sage
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
@@ -345,7 +336,7 @@ fun PackDetailScreen(
                     fontFamily = SerifFamily,
                     fontSize = 22.sp,
                     fontWeight = FontWeight.Bold,
-                    color = AranyaForestGreenDark
+                    color = MaterialTheme.aranyaColors.headingGreen
                 )
 
                 Spacer(modifier = Modifier.height(14.dp))
@@ -367,10 +358,10 @@ fun PackDetailScreen(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth(),
-            color = AranyaSurface,
+            color = MaterialTheme.colorScheme.surface,
             shadowElevation = 16.dp,
             tonalElevation = 8.dp,
-            border = androidx.compose.foundation.BorderStroke(1.dp, AranyaCardBorder)
+            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
         ) {
             Row(
                 modifier = Modifier
@@ -383,15 +374,26 @@ fun PackDetailScreen(
                     Text(
                         text = "Total selected",
                         fontSize = 11.sp,
-                        color = AranyaTextMuted
+                        color = MaterialTheme.aranyaColors.textMuted
                     )
                     Text(
                         text = "${pack.totalSelectedSizeMb} MB",
                         fontFamily = SerifFamily,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
-                        color = AranyaForestGreenDark
+                        color = MaterialTheme.aranyaColors.headingGreen
                     )
+                }
+
+                val ctaContainerColor = if (pack.isDownloaded) {
+                    MaterialTheme.aranyaColors.mintTint
+                } else {
+                    MaterialTheme.aranyaColors.brandGreen
+                }
+                val ctaContentColor = if (pack.isDownloaded) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    Color.White
                 }
 
                 Button(
@@ -413,29 +415,28 @@ fun PackDetailScreen(
                     },
                     shape = RoundedCornerShape(24.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (pack.isDownloaded) AranyaSage else AranyaForestGreen
+                        containerColor = ctaContainerColor,
+                        contentColor = ctaContentColor
                     ),
                     modifier = Modifier.height(48.dp)
                 ) {
                     if (isDownloading) {
                         CircularProgressIndicator(
-                            color = Color.White,
+                            color = ctaContentColor,
                             modifier = Modifier.size(18.dp),
                             strokeWidth = 2.dp
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Downloading...", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("Downloading...", fontWeight = FontWeight.Bold)
                     } else {
                         Icon(
                             imageVector = if (pack.isDownloaded) AranyaIcons.Check else AranyaIcons.Download,
                             contentDescription = null,
-                            tint = Color.White,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = if (pack.isDownloaded) "Pack installed" else "Download selected pack",
-                            color = Color.White,
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp
                         )
@@ -454,10 +455,14 @@ private fun ModuleCheckableCard(
 ) {
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = AranyaSurface,
+        color = MaterialTheme.colorScheme.surface,
         border = androidx.compose.foundation.BorderStroke(
             1.dp,
-            if (module.isSelected) AranyaForestGreen.copy(alpha = 0.3f) else AranyaCardBorder
+            if (module.isSelected) {
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+            } else {
+                MaterialTheme.colorScheme.outline
+            }
         ),
         modifier = modifier
             .fillMaxWidth()
@@ -480,7 +485,7 @@ private fun ModuleCheckableCard(
                     modifier = Modifier
                         .size(40.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(AranyaMintTint),
+                        .background(MaterialTheme.aranyaColors.mintTint),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -492,7 +497,7 @@ private fun ModuleCheckableCard(
                             else -> AranyaIcons.Leaf
                         },
                         contentDescription = null,
-                        tint = AranyaForestGreen,
+                        tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -504,13 +509,13 @@ private fun ModuleCheckableCard(
                         text = module.title,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
-                        color = AranyaForestGreenDark
+                        color = MaterialTheme.aranyaColors.headingGreen
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = module.description,
                         fontSize = 11.sp,
-                        color = AranyaTextSecondary,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         lineHeight = 15.sp
                     )
                 }
@@ -524,7 +529,7 @@ private fun ModuleCheckableCard(
                     text = if (module.isCore) "Core" else "${module.sizeMb} MB",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = AranyaTextMuted
+                    color = MaterialTheme.aranyaColors.textMuted
                 )
                 Spacer(modifier = Modifier.width(10.dp))
                 // Custom green checkbox matching Figma
@@ -532,10 +537,14 @@ private fun ModuleCheckableCard(
                     modifier = Modifier
                         .size(22.dp)
                         .clip(RoundedCornerShape(6.dp))
-                        .background(if (module.isSelected) AranyaForestGreen else Color.Transparent)
+                        .background(
+                            if (module.isSelected) MaterialTheme.aranyaColors.brandGreen
+                            else Color.Transparent
+                        )
                         .border(
                             1.5.dp,
-                            if (module.isSelected) AranyaForestGreen else AranyaCardBorder,
+                            if (module.isSelected) MaterialTheme.aranyaColors.brandGreen
+                            else MaterialTheme.colorScheme.outline,
                             RoundedCornerShape(6.dp)
                         ),
                     contentAlignment = Alignment.Center

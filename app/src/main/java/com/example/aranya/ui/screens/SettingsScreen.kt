@@ -3,6 +3,7 @@ package com.example.aranya.ui.screens
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Surface
@@ -46,18 +48,8 @@ import androidx.compose.ui.unit.sp
 import com.example.aranya.data.repository.SettingsRepository
 import com.example.aranya.ui.components.AranyaIcons
 import com.example.aranya.ui.components.AranyaTopBar
-import com.example.aranya.ui.theme.AranyaCardBorder
-import com.example.aranya.ui.theme.AranyaDivider
-import com.example.aranya.ui.theme.AranyaForestGreen
-import com.example.aranya.ui.theme.AranyaForestGreenDark
-import com.example.aranya.ui.theme.AranyaMintTint
-import com.example.aranya.ui.theme.AranyaMintTintLight
-import com.example.aranya.ui.theme.AranyaSage
-import com.example.aranya.ui.theme.AranyaSurface
-import com.example.aranya.ui.theme.AranyaTextMuted
-import com.example.aranya.ui.theme.AranyaTextPrimary
-import com.example.aranya.ui.theme.AranyaTextSecondary
 import com.example.aranya.ui.theme.SerifFamily
+import com.example.aranya.ui.theme.aranyaColors
 
 @Composable
 fun SettingsScreen(
@@ -94,8 +86,8 @@ fun SettingsScreen(
             // Brand Profile / About Header Card
             Surface(
                 shape = RoundedCornerShape(20.dp),
-                color = AranyaSurface,
-                border = androidx.compose.foundation.BorderStroke(1.dp, AranyaCardBorder),
+                color = MaterialTheme.colorScheme.surface,
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -107,7 +99,7 @@ fun SettingsScreen(
                             modifier = Modifier
                                 .size(36.dp)
                                 .clip(CircleShape)
-                                .background(AranyaForestGreen),
+                                .background(MaterialTheme.aranyaColors.brandGreen),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -123,7 +115,7 @@ fun SettingsScreen(
                             fontFamily = SerifFamily,
                             fontSize = 24.sp,
                             fontWeight = FontWeight.Bold,
-                            color = AranyaForestGreenDark
+                            color = MaterialTheme.aranyaColors.headingGreen
                         )
                     }
 
@@ -131,7 +123,7 @@ fun SettingsScreen(
                     Text(
                         text = "Prepare once. Stay capable anywhere.",
                         fontSize = 12.sp,
-                        color = AranyaTextSecondary
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
                     Spacer(modifier = Modifier.height(12.dp))
@@ -139,14 +131,14 @@ fun SettingsScreen(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(12.dp))
-                            .background(AranyaMintTint)
+                            .background(MaterialTheme.aranyaColors.mintTint)
                             .padding(horizontal = 10.dp, vertical = 4.dp)
                     ) {
                         Text(
                             text = "• No account required",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = AranyaForestGreen
+                            color = MaterialTheme.colorScheme.primary
                         )
                     }
                 }
@@ -160,14 +152,14 @@ fun SettingsScreen(
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.3.sp,
-                color = AranyaSage
+                color = MaterialTheme.aranyaColors.sage
             )
             Spacer(modifier = Modifier.height(10.dp))
 
             Surface(
                 shape = RoundedCornerShape(16.dp),
-                color = AranyaSurface,
-                border = androidx.compose.foundation.BorderStroke(1.dp, AranyaCardBorder),
+                color = MaterialTheme.colorScheme.surface,
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
@@ -183,28 +175,34 @@ fun SettingsScreen(
                             modifier = Modifier
                                 .size(36.dp)
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(AranyaMintTint),
+                                .background(MaterialTheme.aranyaColors.mintTint),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = AranyaIcons.Leaf,
                                 contentDescription = null,
-                                tint = AranyaForestGreen,
+                                tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
                         Spacer(modifier = Modifier.width(12.dp))
+                        val isSystemDark = isSystemInDarkTheme()
+                        val themeSubtitle = if (settings.themeMode == "System default") {
+                            "System default (${if (isSystemDark) "Dark" else "Light"})"
+                        } else {
+                            settings.themeMode
+                        }
                         Column {
                             Text(
                                 text = "Theme",
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = AranyaForestGreenDark
+                                color = MaterialTheme.aranyaColors.headingGreen
                             )
                             Text(
-                                text = settings.themeMode,
+                                text = themeSubtitle,
                                 fontSize = 11.sp,
-                                color = AranyaTextSecondary
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -212,7 +210,7 @@ fun SettingsScreen(
                     Text(
                         text = settings.themeMode,
                         fontSize = 12.sp,
-                        color = AranyaTextMuted
+                        color = MaterialTheme.aranyaColors.textMuted
                     )
                 }
             }
@@ -225,14 +223,14 @@ fun SettingsScreen(
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.3.sp,
-                color = AranyaSage
+                color = MaterialTheme.aranyaColors.sage
             )
             Spacer(modifier = Modifier.height(10.dp))
 
             Surface(
                 shape = RoundedCornerShape(16.dp),
-                color = AranyaSurface,
-                border = androidx.compose.foundation.BorderStroke(1.dp, AranyaCardBorder),
+                color = MaterialTheme.colorScheme.surface,
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column {
@@ -255,12 +253,12 @@ fun SettingsScreen(
                                     text = "Wi-Fi-only downloads",
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = AranyaForestGreenDark
+                                    color = MaterialTheme.aranyaColors.headingGreen
                                 )
                                 Text(
                                     text = "Save mobile data",
                                     fontSize = 11.sp,
-                                    color = AranyaTextSecondary
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
@@ -269,12 +267,15 @@ fun SettingsScreen(
                             onCheckedChange = { settingsRepository.setWifiOnly(it) },
                             colors = SwitchDefaults.colors(
                                 checkedThumbColor = Color.White,
-                                checkedTrackColor = AranyaForestGreen
+                                checkedTrackColor = MaterialTheme.aranyaColors.brandGreen,
+                                uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+                                uncheckedBorderColor = MaterialTheme.colorScheme.outline
                             )
                         )
                     }
 
-                    HorizontalDivider(color = AranyaDivider)
+                    HorizontalDivider(color = MaterialTheme.aranyaColors.divider)
 
                     // Item 2: Language
                     SettingsNavigationItem(
@@ -284,7 +285,7 @@ fun SettingsScreen(
                         onClick = { showLanguageDialog = true }
                     )
 
-                    HorizontalDivider(color = AranyaDivider)
+                    HorizontalDivider(color = MaterialTheme.aranyaColors.divider)
 
                     // Item 3: Download preferences
                     SettingsNavigationItem(
@@ -296,7 +297,7 @@ fun SettingsScreen(
                         }
                     )
 
-                    HorizontalDivider(color = AranyaDivider)
+                    HorizontalDivider(color = MaterialTheme.aranyaColors.divider)
 
                     // Item 4: Storage management
                     SettingsNavigationItem(
@@ -306,7 +307,7 @@ fun SettingsScreen(
                         onClick = { showStorageDialog = true }
                     )
 
-                    HorizontalDivider(color = AranyaDivider)
+                    HorizontalDivider(color = MaterialTheme.aranyaColors.divider)
 
                     // Item 5: Location permissions
                     SettingsNavigationItem(
@@ -330,14 +331,14 @@ fun SettingsScreen(
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.3.sp,
-                color = AranyaSage
+                color = MaterialTheme.aranyaColors.sage
             )
             Spacer(modifier = Modifier.height(10.dp))
 
             Surface(
                 shape = RoundedCornerShape(16.dp),
-                color = AranyaSurface,
-                border = androidx.compose.foundation.BorderStroke(1.dp, AranyaCardBorder),
+                color = MaterialTheme.colorScheme.surface,
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column {
@@ -348,7 +349,7 @@ fun SettingsScreen(
                         onClick = { showPrivacyDialog = true }
                     )
 
-                    HorizontalDivider(color = AranyaDivider)
+                    HorizontalDivider(color = MaterialTheme.aranyaColors.divider)
 
                     SettingsNavigationItem(
                         icon = AranyaIcons.Info,
@@ -357,7 +358,7 @@ fun SettingsScreen(
                         onClick = { showAboutDialog = true }
                     )
 
-                    HorizontalDivider(color = AranyaDivider)
+                    HorizontalDivider(color = MaterialTheme.aranyaColors.divider)
 
                     SettingsNavigationItem(
                         icon = AranyaIcons.BookDoc,
@@ -377,6 +378,9 @@ fun SettingsScreen(
         val themes = listOf("Light", "Dark", "System default")
         AlertDialog(
             onDismissRequest = { showThemeDialog = false },
+            containerColor = MaterialTheme.colorScheme.surface,
+            titleContentColor = MaterialTheme.aranyaColors.headingGreen,
+            textContentColor = MaterialTheme.colorScheme.onSurface,
             title = { Text("Choose Theme", fontFamily = SerifFamily, fontWeight = FontWeight.Bold) },
             text = {
                 Column {
@@ -384,6 +388,7 @@ fun SettingsScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
                                 .clickable {
                                     settingsRepository.setThemeMode(mode)
                                     showThemeDialog = false
@@ -397,17 +402,20 @@ fun SettingsScreen(
                                     settingsRepository.setThemeMode(mode)
                                     showThemeDialog = false
                                 },
-                                colors = RadioButtonDefaults.colors(selectedColor = AranyaForestGreen)
+                                colors = RadioButtonDefaults.colors(
+                                    selectedColor = MaterialTheme.colorScheme.primary,
+                                    unselectedColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text(mode, fontSize = 14.sp)
+                            Text(mode, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
                         }
                     }
                 }
             },
             confirmButton = {
                 TextButton(onClick = { showThemeDialog = false }) {
-                    Text("Close", color = AranyaForestGreen)
+                    Text("Close", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                 }
             }
         )
@@ -417,6 +425,9 @@ fun SettingsScreen(
         val languages = listOf("English", "Hindi (हिंदी)", "Marathi (मराठी)", "Kannada (ಕನ್ನಡ)", "Bengali (বাংলা)")
         AlertDialog(
             onDismissRequest = { showLanguageDialog = false },
+            containerColor = MaterialTheme.colorScheme.surface,
+            titleContentColor = MaterialTheme.aranyaColors.headingGreen,
+            textContentColor = MaterialTheme.colorScheme.onSurface,
             title = { Text("Select Language", fontFamily = SerifFamily, fontWeight = FontWeight.Bold) },
             text = {
                 Column {
@@ -424,6 +435,7 @@ fun SettingsScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
                                 .clickable {
                                     settingsRepository.setLanguage(lang.substringBefore(" "))
                                     showLanguageDialog = false
@@ -437,17 +449,20 @@ fun SettingsScreen(
                                     settingsRepository.setLanguage(lang.substringBefore(" "))
                                     showLanguageDialog = false
                                 },
-                                colors = RadioButtonDefaults.colors(selectedColor = AranyaForestGreen)
+                                colors = RadioButtonDefaults.colors(
+                                    selectedColor = MaterialTheme.colorScheme.primary,
+                                    unselectedColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text(lang, fontSize = 14.sp)
+                            Text(lang, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
                         }
                     }
                 }
             },
             confirmButton = {
                 TextButton(onClick = { showLanguageDialog = false }) {
-                    Text("Done", color = AranyaForestGreen)
+                    Text("Done", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                 }
             }
         )
@@ -456,13 +471,20 @@ fun SettingsScreen(
     if (showStorageDialog) {
         AlertDialog(
             onDismissRequest = { showStorageDialog = false },
+            containerColor = MaterialTheme.colorScheme.surface,
+            titleContentColor = MaterialTheme.aranyaColors.headingGreen,
+            textContentColor = MaterialTheme.colorScheme.onSurface,
             title = { Text("Storage Management", fontFamily = SerifFamily, fontWeight = FontWeight.Bold) },
             text = {
                 Column {
                     Text("Downloaded Packs: ${settings.storageUsedMb} MB used")
                     Text("Free Device Space: ${settings.deviceFreeGb} GB available")
                     Spacer(modifier = Modifier.height(12.dp))
-                    Text("Packs are stored as deterministic SQLite FTS5 databases and MapLibre PMTiles archives.", fontSize = 12.sp, color = AranyaTextSecondary)
+                    Text(
+                        "Packs are stored as deterministic SQLite FTS5 databases and MapLibre PMTiles archives.",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             },
             confirmButton = {
@@ -473,12 +495,12 @@ fun SettingsScreen(
                         Toast.makeText(context, "Cache cleared", Toast.LENGTH_SHORT).show()
                     }
                 ) {
-                    Text("Clear Temporary Cache", color = AranyaForestGreen)
+                    Text("Clear Temporary Cache", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showStorageDialog = false }) {
-                    Text("Close", color = AranyaTextPrimary)
+                    Text("Close", color = MaterialTheme.colorScheme.onSurface)
                 }
             }
         )
@@ -487,13 +509,20 @@ fun SettingsScreen(
     if (showPrivacyDialog) {
         AlertDialog(
             onDismissRequest = { showPrivacyDialog = false },
+            containerColor = MaterialTheme.colorScheme.surface,
+            titleContentColor = MaterialTheme.aranyaColors.headingGreen,
+            textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             title = { Text("Privacy by Design", fontFamily = SerifFamily, fontWeight = FontWeight.Bold) },
             text = {
-                Text("Aranya requires zero user registration, tracking, or cloud telemetries. All queries in Ask Aranya and maps operate 100% locally on-device.", fontSize = 13.sp, lineHeight = 18.sp)
+                Text(
+                    "Aranya requires zero user registration, tracking, or cloud telemetries. All queries in Ask Aranya and maps operate 100% locally on-device.",
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp
+                )
             },
             confirmButton = {
                 TextButton(onClick = { showPrivacyDialog = false }) {
-                    Text("Understood", color = AranyaForestGreen)
+                    Text("Understood", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                 }
             }
         )
@@ -502,17 +531,24 @@ fun SettingsScreen(
     if (showAboutDialog) {
         AlertDialog(
             onDismissRequest = { showAboutDialog = false },
+            containerColor = MaterialTheme.colorScheme.surface,
+            titleContentColor = MaterialTheme.aranyaColors.headingGreen,
+            textContentColor = MaterialTheme.colorScheme.onSurface,
             title = { Text("About Aranya (अरण्य)", fontFamily = SerifFamily, fontWeight = FontWeight.Bold) },
             text = {
                 Column {
                     Text("An offline-first regional AI travel, mapping, and emergency safety companion built natively for Android.", fontSize = 13.sp)
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text("Architecture: Decoupled Deterministic Foundation (SQLite FTS5 + MapLibre PMTiles) with On-Device LLM Extractive Summarizer.", fontSize = 11.sp, color = AranyaTextSecondary)
+                    Text(
+                        "Architecture: Decoupled Deterministic Foundation (SQLite FTS5 + MapLibre PMTiles) with On-Device LLM Extractive Summarizer.",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             },
             confirmButton = {
                 TextButton(onClick = { showAboutDialog = false }) {
-                    Text("Close", color = AranyaForestGreen)
+                    Text("Close", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                 }
             }
         )
@@ -521,17 +557,20 @@ fun SettingsScreen(
     if (showCreditsDialog) {
         AlertDialog(
             onDismissRequest = { showCreditsDialog = false },
+            containerColor = MaterialTheme.colorScheme.surface,
+            titleContentColor = MaterialTheme.aranyaColors.headingGreen,
+            textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             title = { Text("Sources & Credits", fontFamily = SerifFamily, fontWeight = FontWeight.Bold) },
             text = {
                 Column {
                     Text("• Photography: Unsplash (Harshit Jangid, Abhishek Kirloskar, Meriç Dağlı, Spenser Sembrat)", fontSize = 12.sp)
                     Text("• Spatial Mapping: MapLibre Native & Protomaps", fontSize = 12.sp)
-                    Text("• Local Intelligence: Qwen2.5-1.5B via llama.cpp JNI", fontSize = 12.sp)
+                    Text("• Local Intelligence: Qwen3-0.6B via LiteRT-LM", fontSize = 12.sp)
                 }
             },
             confirmButton = {
                 TextButton(onClick = { showCreditsDialog = false }) {
-                    Text("Close", color = AranyaForestGreen)
+                    Text("Close", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                 }
             }
         )
@@ -544,13 +583,13 @@ private fun SettingsIconBox(icon: ImageVector) {
         modifier = Modifier
             .size(36.dp)
             .clip(RoundedCornerShape(10.dp))
-            .background(AranyaMintTint),
+            .background(MaterialTheme.aranyaColors.mintTint),
         contentAlignment = Alignment.Center
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = AranyaForestGreen,
+            tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(18.dp)
         )
     }
@@ -582,19 +621,19 @@ private fun SettingsNavigationItem(
                     text = title,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
-                    color = AranyaForestGreenDark
+                    color = MaterialTheme.aranyaColors.headingGreen
                 )
                 Text(
                     text = subtitle,
                     fontSize = 11.sp,
-                    color = AranyaTextSecondary
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
         Icon(
             imageVector = AranyaIcons.ArrowForward,
             contentDescription = null,
-            tint = AranyaForestGreen,
+            tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(16.dp)
         )
     }

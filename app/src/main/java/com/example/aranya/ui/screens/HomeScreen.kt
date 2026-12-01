@@ -23,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,17 +43,8 @@ import com.example.aranya.ui.components.AranyaTopBar
 import com.example.aranya.ui.components.OfflineReadinessCard
 import com.example.aranya.ui.components.ScenicBackgroundCanvas
 import com.example.aranya.ui.components.SectionHeader
-import com.example.aranya.ui.theme.AranyaCardBorder
-import com.example.aranya.ui.theme.AranyaForestGreen
-import com.example.aranya.ui.theme.AranyaForestGreenDark
-import com.example.aranya.ui.theme.AranyaMintTint
-import com.example.aranya.ui.theme.AranyaMintTintLight
-import com.example.aranya.ui.theme.AranyaSage
-import com.example.aranya.ui.theme.AranyaSurface
-import com.example.aranya.ui.theme.AranyaTextMuted
-import com.example.aranya.ui.theme.AranyaTextPrimary
-import com.example.aranya.ui.theme.AranyaTextSecondary
 import com.example.aranya.ui.theme.SerifFamily
+import com.example.aranya.ui.theme.aranyaColors
 
 @Composable
 fun HomeScreen(
@@ -82,9 +74,12 @@ fun HomeScreen(
         )
 
         Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+            val downloadedCount = packs.count { it.isDownloaded }
+            val allReady = packs.isNotEmpty() && downloadedCount == packs.size
             // Offline readiness status banner
             OfflineReadinessCard(
-                isReady = false,
+                isReady = allReady,
+                readyCount = "$downloadedCount of ${packs.size} packs offline",
                 onClick = onNavigateToReadiness
             )
 
@@ -114,7 +109,7 @@ fun HomeScreen(
             contentPadding = PaddingValues(horizontal = 20.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            items(packs) { pack ->
+            items(packs, key = { it.id }) { pack ->
                 HomePackCompactCard(
                     pack = pack,
                     onClick = { onNavigateToPackDetail(pack.id) }
@@ -144,7 +139,7 @@ fun HomeScreen(
                         .weight(1f)
                         .clip(RoundedCornerShape(20.dp))
                         .clickable(onClick = onNavigateToAssistant),
-                    color = AranyaForestGreen,
+                    color = MaterialTheme.aranyaColors.brandGreen,
                     shape = RoundedCornerShape(20.dp),
                     shadowElevation = 4.dp
                 ) {
@@ -193,15 +188,15 @@ fun HomeScreen(
                     }
                 }
 
-                // Stay Safe Card (White with green border)
+                // Stay Safe Card (Theme surface with outline border)
                 Surface(
                     modifier = Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(20.dp))
                         .clickable(onClick = onNavigateToSafety),
-                    color = AranyaSurface,
+                    color = MaterialTheme.colorScheme.surface,
                     shape = RoundedCornerShape(20.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, AranyaCardBorder),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                     shadowElevation = 2.dp
                 ) {
                     Column(
@@ -212,13 +207,13 @@ fun HomeScreen(
                             modifier = Modifier
                                 .size(42.dp)
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(AranyaMintTint),
+                                .background(MaterialTheme.aranyaColors.mintTint),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = AranyaIcons.ShieldCheck,
                                 contentDescription = null,
-                                tint = AranyaForestGreen,
+                                tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(22.dp)
                             )
                         }
@@ -230,20 +225,20 @@ fun HomeScreen(
                             fontFamily = SerifFamily,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
-                            color = AranyaForestGreenDark
+                            color = MaterialTheme.aranyaColors.headingGreen
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             text = "Essential, reviewed safety information.",
                             fontSize = 12.sp,
-                            color = AranyaTextSecondary,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             lineHeight = 16.sp
                         )
                         Spacer(modifier = Modifier.height(16.dp))
                         Icon(
                             imageVector = AranyaIcons.ArrowForward,
                             contentDescription = null,
-                            tint = AranyaForestGreen,
+                            tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(16.dp)
                         )
                     }
@@ -256,7 +251,7 @@ fun HomeScreen(
             Text(
                 text = "Photography from Unsplash · Harshit Jangid, Abhishek Kirloskar, Meriç Dağlı, Spenser Sembrat",
                 fontSize = 10.sp,
-                color = AranyaTextMuted,
+                color = MaterialTheme.aranyaColors.textMuted,
                 lineHeight = 14.sp,
                 modifier = Modifier.padding(bottom = 24.dp)
             )
@@ -321,7 +316,7 @@ private fun HeroBannerCard(
                 // Floating card inside hero
                 Surface(
                     shape = RoundedCornerShape(20.dp),
-                    color = AranyaSurface,
+                    color = MaterialTheme.colorScheme.surface,
                     shadowElevation = 6.dp,
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -331,7 +326,7 @@ private fun HeroBannerCard(
                                 modifier = Modifier
                                     .size(38.dp)
                                     .clip(CircleShape)
-                                    .background(AranyaForestGreen),
+                                    .background(MaterialTheme.aranyaColors.brandGreen),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
@@ -347,13 +342,13 @@ private fun HeroBannerCard(
                                     text = "Ready for the unexpected?",
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = AranyaForestGreenDark
+                                    color = MaterialTheme.aranyaColors.headingGreen
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     text = "Save maps, local knowledge and safety guides before you leave.",
                                     fontSize = 11.sp,
-                                    color = AranyaTextSecondary,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     lineHeight = 15.sp
                                 )
                             }
@@ -367,7 +362,9 @@ private fun HeroBannerCard(
                                 .fillMaxWidth()
                                 .height(48.dp),
                             shape = RoundedCornerShape(24.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = AranyaForestGreen)
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.aranyaColors.brandGreen
+                            )
                         ) {
                             Text(
                                 text = "Prepare for offline travel",
@@ -377,20 +374,21 @@ private fun HeroBannerCard(
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(4.dp))
 
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
                                 .clickable(onClick = onExploreClick)
-                                .padding(vertical = 4.dp),
+                                .padding(vertical = 10.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = "Explore destinations →",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = AranyaForestGreen
+                                color = MaterialTheme.colorScheme.primary
                             )
                         }
                     }

@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -45,20 +46,8 @@ import com.example.aranya.ui.components.ChecklistDialog
 import com.example.aranya.ui.components.EmergencyDialog
 import com.example.aranya.ui.components.PhrasesDialog
 import com.example.aranya.ui.components.SafetyTopicDialog
-import com.example.aranya.ui.theme.AranyaCardBorder
-import com.example.aranya.ui.theme.AranyaForestGreen
-import com.example.aranya.ui.theme.AranyaForestGreenDark
-import com.example.aranya.ui.theme.AranyaMintTint
-import com.example.aranya.ui.theme.AranyaMintTintLight
-import com.example.aranya.ui.theme.AranyaSage
-import com.example.aranya.ui.theme.AranyaSuccess
-import com.example.aranya.ui.theme.AranyaSurface
-import com.example.aranya.ui.theme.AranyaTextMuted
-import com.example.aranya.ui.theme.AranyaTextPrimary
-import com.example.aranya.ui.theme.AranyaTextSecondary
-import com.example.aranya.ui.theme.AranyaWarning
-import com.example.aranya.ui.theme.AranyaWarningBg
 import com.example.aranya.ui.theme.SerifFamily
+import com.example.aranya.ui.theme.aranyaColors
 
 @Composable
 fun SafetyScreen(
@@ -98,7 +87,7 @@ fun SafetyScreen(
         // Hero Header Card (Dark green)
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            color = AranyaForestGreenDark,
+            color = MaterialTheme.aranyaColors.safetyHeroBg,
             shape = RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)
         ) {
             Column(
@@ -136,8 +125,8 @@ fun SafetyScreen(
             // Region Status Card
             Surface(
                 shape = RoundedCornerShape(16.dp),
-                color = AranyaSurface,
-                border = androidx.compose.foundation.BorderStroke(1.dp, AranyaCardBorder),
+                color = MaterialTheme.colorScheme.surface,
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(14.dp)) {
@@ -150,7 +139,7 @@ fun SafetyScreen(
                             Icon(
                                 imageVector = AranyaIcons.LocationOn,
                                 contentDescription = null,
-                                tint = AranyaForestGreen,
+                                tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
@@ -158,13 +147,13 @@ fun SafetyScreen(
                                 Text(
                                     text = "Selected region",
                                     fontSize = 10.sp,
-                                    color = AranyaTextMuted
+                                    color = MaterialTheme.aranyaColors.textMuted
                                 )
                                 Text(
                                     text = "Himalayas",
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = AranyaForestGreenDark
+                                    color = MaterialTheme.aranyaColors.headingGreen
                                 )
                             }
                         }
@@ -173,7 +162,7 @@ fun SafetyScreen(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(14.dp))
-                                .background(AranyaMintTint)
+                                .background(MaterialTheme.aranyaColors.mintTint)
                                 .padding(horizontal = 10.dp, vertical = 4.dp)
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -181,14 +170,14 @@ fun SafetyScreen(
                                     modifier = Modifier
                                         .size(6.dp)
                                         .clip(CircleShape)
-                                        .background(AranyaSuccess)
+                                        .background(MaterialTheme.aranyaColors.success)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = "Safety pack installed",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = AranyaForestGreen
+                                    color = MaterialTheme.colorScheme.primary
                                 )
                             }
                         }
@@ -205,14 +194,14 @@ fun SafetyScreen(
                             Icon(
                                 imageVector = AranyaIcons.Check,
                                 contentDescription = null,
-                                tint = AranyaSage,
+                                tint = MaterialTheme.aranyaColors.sage,
                                 modifier = Modifier.size(14.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = "Sample reviewed 18 Apr 2025",
                                 fontSize = 11.sp,
-                                color = AranyaTextSecondary
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
 
@@ -230,14 +219,22 @@ fun SafetyScreen(
                             Icon(
                                 imageVector = AranyaIcons.LocationOn,
                                 contentDescription = null,
-                                tint = if (settings.locationPermissionEnabled) AranyaSuccess else AranyaTextMuted,
+                                tint = if (settings.locationPermissionEnabled) {
+                                    MaterialTheme.aranyaColors.success
+                                } else {
+                                    MaterialTheme.aranyaColors.textMuted
+                                },
                                 modifier = Modifier.size(14.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = if (settings.locationPermissionEnabled) "Location on" else "Location permission off",
                                 fontSize = 11.sp,
-                                color = if (settings.locationPermissionEnabled) AranyaSuccess else AranyaTextMuted
+                                color = if (settings.locationPermissionEnabled) {
+                                    MaterialTheme.aranyaColors.success
+                                } else {
+                                    MaterialTheme.aranyaColors.textMuted
+                                }
                             )
                         }
                     }
@@ -252,7 +249,7 @@ fun SafetyScreen(
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.3.sp,
-                color = AranyaSage
+                color = MaterialTheme.aranyaColors.sage
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
@@ -260,21 +257,21 @@ fun SafetyScreen(
                 fontFamily = SerifFamily,
                 fontSize = 22.sp,
                 fontWeight = FontWeight.Bold,
-                color = AranyaForestGreenDark
+                color = MaterialTheme.aranyaColors.headingGreen
             )
 
             Spacer(modifier = Modifier.height(14.dp))
 
             // Quick Access Cards Stack
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                // 1. Emergency information (Yellow warm card)
+                // 1. Emergency information (Warm amber tinted card)
                 SafetyActionCard(
                     title = "Emergency information",
                     subtitle = "Verified contacts and clear instructions",
                     icon = AranyaIcons.Warning,
-                    iconBg = AranyaWarningBg,
-                    iconTint = AranyaWarning,
-                    cardBg = Color(0xFFFFFDF5),
+                    iconBg = MaterialTheme.aranyaColors.warningBg,
+                    iconTint = MaterialTheme.aranyaColors.warning,
+                    cardBg = MaterialTheme.aranyaColors.emergencyCardBg,
                     onClick = { showEmergencyDialog = true }
                 )
 
@@ -283,9 +280,9 @@ fun SafetyScreen(
                     title = "Before you go",
                     subtitle = "A practical trip-preparation checklist",
                     icon = AranyaIcons.Check,
-                    iconBg = AranyaMintTint,
-                    iconTint = AranyaForestGreen,
-                    cardBg = AranyaSurface,
+                    iconBg = MaterialTheme.aranyaColors.mintTint,
+                    iconTint = MaterialTheme.colorScheme.primary,
+                    cardBg = MaterialTheme.colorScheme.surface,
                     onClick = { showChecklistDialog = true }
                 )
 
@@ -294,9 +291,9 @@ fun SafetyScreen(
                     title = "Trail & terrain safety",
                     subtitle = "Mountain precautions and preparedness",
                     icon = AranyaIcons.Trail,
-                    iconBg = AranyaMintTintLight,
-                    iconTint = AranyaSage,
-                    cardBg = AranyaSurface,
+                    iconBg = MaterialTheme.aranyaColors.mintTintLight,
+                    iconTint = MaterialTheme.aranyaColors.sage,
+                    cardBg = MaterialTheme.colorScheme.surface,
                     onClick = {
                         selectedSafetyTopic = safetyTopics.find { it.id == "topic_trail" }
                     }
@@ -307,9 +304,9 @@ fun SafetyScreen(
                     title = "Local hazards",
                     subtitle = "Reviewed information for this region",
                     icon = AranyaIcons.ShieldCheck,
-                    iconBg = AranyaMintTintLight,
-                    iconTint = AranyaForestGreen,
-                    cardBg = AranyaSurface,
+                    iconBg = MaterialTheme.aranyaColors.mintTintLight,
+                    iconTint = MaterialTheme.colorScheme.primary,
+                    cardBg = MaterialTheme.colorScheme.surface,
                     onClick = {
                         selectedSafetyTopic = safetyTopics.find { it.id == "topic_hazards" }
                     }
@@ -320,9 +317,9 @@ fun SafetyScreen(
                     title = "Useful phrases",
                     subtitle = "Emergency communication phrases",
                     icon = AranyaIcons.Translate,
-                    iconBg = AranyaMintTintLight,
-                    iconTint = AranyaForestGreen,
-                    cardBg = AranyaSurface,
+                    iconBg = MaterialTheme.aranyaColors.mintTintLight,
+                    iconTint = MaterialTheme.colorScheme.primary,
+                    cardBg = MaterialTheme.colorScheme.surface,
                     onClick = { showPhrasesDialog = true }
                 )
             }
@@ -332,8 +329,8 @@ fun SafetyScreen(
             // Emergency limitation disclaimer notice
             Surface(
                 shape = RoundedCornerShape(14.dp),
-                color = AranyaMintTintLight,
-                border = androidx.compose.foundation.BorderStroke(1.dp, AranyaMintTint),
+                color = MaterialTheme.aranyaColors.mintTintLight,
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.aranyaColors.mintTint),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -343,14 +340,16 @@ fun SafetyScreen(
                     Icon(
                         imageVector = AranyaIcons.Info,
                         contentDescription = null,
-                        tint = AranyaSage,
-                        modifier = Modifier.size(18.dp).padding(top = 2.dp)
+                        tint = MaterialTheme.aranyaColors.sage,
+                        modifier = Modifier
+                            .size(18.dp)
+                            .padding(top = 2.dp)
                     )
                     Spacer(modifier = Modifier.width(10.dp))
                     Text(
                         text = "This app cannot call emergency services or transmit your location while offline. Use a satellite communicator or local emergency systems when needed.",
                         fontSize = 11.sp,
-                        color = AranyaTextSecondary,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         lineHeight = 16.sp
                     )
                 }
@@ -404,7 +403,7 @@ private fun SafetyActionCard(
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = cardBg,
-        border = androidx.compose.foundation.BorderStroke(1.dp, AranyaCardBorder),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         shadowElevation = 1.dp,
         modifier = modifier
             .fillMaxWidth()
@@ -442,13 +441,13 @@ private fun SafetyActionCard(
                         text = title,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
-                        color = AranyaForestGreenDark
+                        color = MaterialTheme.aranyaColors.headingGreen
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = subtitle,
                         fontSize = 11.sp,
-                        color = AranyaTextSecondary
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -456,7 +455,7 @@ private fun SafetyActionCard(
             Icon(
                 imageVector = AranyaIcons.ArrowForward,
                 contentDescription = null,
-                tint = AranyaForestGreen,
+                tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(16.dp)
             )
         }

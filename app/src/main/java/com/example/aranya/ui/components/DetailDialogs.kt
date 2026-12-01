@@ -1,7 +1,6 @@
 package com.example.aranya.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Surface
@@ -38,17 +38,8 @@ import com.example.aranya.data.model.ChecklistItem
 import com.example.aranya.data.model.EmergencyContact
 import com.example.aranya.data.model.SafetyTopic
 import com.example.aranya.data.model.UsefulPhrase
-import com.example.aranya.ui.theme.AranyaCardBorder
-import com.example.aranya.ui.theme.AranyaForestGreen
-import com.example.aranya.ui.theme.AranyaForestGreenDark
-import com.example.aranya.ui.theme.AranyaMintTint
-import com.example.aranya.ui.theme.AranyaSurface
-import com.example.aranya.ui.theme.AranyaTextMuted
-import com.example.aranya.ui.theme.AranyaTextPrimary
-import com.example.aranya.ui.theme.AranyaTextSecondary
-import com.example.aranya.ui.theme.AranyaWarning
-import com.example.aranya.ui.theme.AranyaWarningBg
 import com.example.aranya.ui.theme.SerifFamily
+import com.example.aranya.ui.theme.aranyaColors
 
 /**
  * Emergency Information Dialog displaying verified emergency responders, SOS protocols, and local rescue.
@@ -61,7 +52,7 @@ fun EmergencyDialog(
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             shape = RoundedCornerShape(24.dp),
-            color = AranyaSurface,
+            color = MaterialTheme.colorScheme.surface,
             shadowElevation = 12.dp,
             modifier = Modifier
                 .fillMaxWidth()
@@ -80,13 +71,13 @@ fun EmergencyDialog(
                         modifier = Modifier
                             .size(36.dp)
                             .clip(CircleShape)
-                            .background(AranyaWarningBg),
+                            .background(MaterialTheme.aranyaColors.warningBg),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = AranyaIcons.Warning,
                             contentDescription = null,
-                            tint = AranyaWarning,
+                            tint = MaterialTheme.aranyaColors.warning,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -97,12 +88,12 @@ fun EmergencyDialog(
                             fontFamily = SerifFamily,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
-                            color = AranyaForestGreenDark
+                            color = MaterialTheme.aranyaColors.headingGreen
                         )
                         Text(
                             text = "Verified contacts & offline guidance",
                             fontSize = 12.sp,
-                            color = AranyaTextSecondary
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -116,8 +107,8 @@ fun EmergencyDialog(
                     items(contacts) { contact ->
                         Surface(
                             shape = RoundedCornerShape(14.dp),
-                            color = AranyaSurface,
-                            border = androidx.compose.foundation.BorderStroke(1.dp, AranyaCardBorder),
+                            color = MaterialTheme.colorScheme.surface,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(modifier = Modifier.padding(14.dp)) {
@@ -130,13 +121,13 @@ fun EmergencyDialog(
                                         text = contact.title,
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = AranyaForestGreenDark,
+                                        color = MaterialTheme.aranyaColors.headingGreen,
                                         modifier = Modifier.weight(1f)
                                     )
                                     Box(
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(8.dp))
-                                            .background(AranyaForestGreen)
+                                            .background(MaterialTheme.aranyaColors.brandGreen)
                                             .padding(horizontal = 8.dp, vertical = 4.dp)
                                     ) {
                                         Text(
@@ -151,13 +142,13 @@ fun EmergencyDialog(
                                 Text(
                                     text = contact.description,
                                     fontSize = 12.sp,
-                                    color = AranyaTextSecondary
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Spacer(modifier = Modifier.height(6.dp))
                                 Text(
                                     text = "• ${contact.instructions}",
                                     fontSize = 11.sp,
-                                    color = AranyaTextMuted
+                                    color = MaterialTheme.aranyaColors.textMuted
                                 )
                             }
                         }
@@ -173,7 +164,7 @@ fun EmergencyDialog(
                     TextButton(onClick = onDismiss) {
                         Text(
                             text = "Close",
-                            color = AranyaForestGreen,
+                            color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -195,7 +186,7 @@ fun ChecklistDialog(
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             shape = RoundedCornerShape(24.dp),
-            color = AranyaSurface,
+            color = MaterialTheme.colorScheme.surface,
             shadowElevation = 12.dp,
             modifier = Modifier
                 .fillMaxWidth()
@@ -211,12 +202,12 @@ fun ChecklistDialog(
                     fontFamily = SerifFamily,
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
-                    color = AranyaForestGreenDark
+                    color = MaterialTheme.aranyaColors.headingGreen
                 )
                 Text(
                     text = "Practical trip preparation checklist",
                     fontSize = 12.sp,
-                    color = AranyaTextSecondary
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
                 Spacer(modifier = Modifier.height(14.dp))
@@ -238,8 +229,9 @@ fun ChecklistDialog(
                                 checked = item.isCompleted,
                                 onCheckedChange = { onToggle(item.id) },
                                 colors = CheckboxDefaults.colors(
-                                    checkedColor = AranyaForestGreen,
-                                    checkmarkColor = Color.White
+                                    checkedColor = MaterialTheme.aranyaColors.brandGreen,
+                                    checkmarkColor = Color.White,
+                                    uncheckedColor = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             )
                             Spacer(modifier = Modifier.width(6.dp))
@@ -248,12 +240,16 @@ fun ChecklistDialog(
                                     text = item.title,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = if (item.isCompleted) AranyaTextMuted else AranyaTextPrimary
+                                    color = if (item.isCompleted) {
+                                        MaterialTheme.aranyaColors.textMuted
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    }
                                 )
                                 Text(
                                     text = item.detail,
                                     fontSize = 11.sp,
-                                    color = AranyaTextSecondary
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
@@ -269,7 +265,7 @@ fun ChecklistDialog(
                     TextButton(onClick = onDismiss) {
                         Text(
                             text = "Done",
-                            color = AranyaForestGreen,
+                            color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -290,7 +286,7 @@ fun SafetyTopicDialog(
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             shape = RoundedCornerShape(24.dp),
-            color = AranyaSurface,
+            color = MaterialTheme.colorScheme.surface,
             shadowElevation = 12.dp,
             modifier = Modifier
                 .fillMaxWidth()
@@ -306,12 +302,12 @@ fun SafetyTopicDialog(
                     fontFamily = SerifFamily,
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
-                    color = AranyaForestGreenDark
+                    color = MaterialTheme.aranyaColors.headingGreen
                 )
                 Text(
                     text = topic.subtitle,
                     fontSize = 12.sp,
-                    color = AranyaTextSecondary
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -319,7 +315,7 @@ fun SafetyTopicDialog(
                 Text(
                     text = topic.summary,
                     fontSize = 13.sp,
-                    color = AranyaTextPrimary
+                    color = MaterialTheme.colorScheme.onSurface
                 )
 
                 Spacer(modifier = Modifier.height(14.dp))
@@ -333,13 +329,13 @@ fun SafetyTopicDialog(
                             Text(
                                 text = "• ",
                                 fontWeight = FontWeight.Bold,
-                                color = AranyaForestGreen
+                                color = MaterialTheme.colorScheme.primary
                             )
                             Text(
                                 text = guide,
                                 fontSize = 12.sp,
                                 lineHeight = 17.sp,
-                                color = AranyaTextSecondary
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -354,7 +350,7 @@ fun SafetyTopicDialog(
                     TextButton(onClick = onDismiss) {
                         Text(
                             text = "Close",
-                            color = AranyaForestGreen,
+                            color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -375,7 +371,7 @@ fun PhrasesDialog(
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             shape = RoundedCornerShape(24.dp),
-            color = AranyaSurface,
+            color = MaterialTheme.colorScheme.surface,
             shadowElevation = 12.dp,
             modifier = Modifier
                 .fillMaxWidth()
@@ -391,12 +387,12 @@ fun PhrasesDialog(
                     fontFamily = SerifFamily,
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
-                    color = AranyaForestGreenDark
+                    color = MaterialTheme.aranyaColors.headingGreen
                 )
                 Text(
                     text = "Emergency communication and navigation phrases",
                     fontSize = 12.sp,
-                    color = AranyaTextSecondary
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
                 Spacer(modifier = Modifier.height(14.dp))
@@ -408,7 +404,7 @@ fun PhrasesDialog(
                     items(phrases) { phrase ->
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = AranyaMintTint.copy(alpha = 0.4f),
+                            color = MaterialTheme.aranyaColors.mintTintLight,
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(modifier = Modifier.padding(12.dp)) {
@@ -416,20 +412,20 @@ fun PhrasesDialog(
                                     text = phrase.original,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = AranyaForestGreenDark
+                                    color = MaterialTheme.aranyaColors.headingGreen
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     text = phrase.script,
                                     fontSize = 14.sp,
-                                    color = AranyaTextPrimary
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     text = "\"${phrase.pronunciation}\"",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Medium,
-                                    color = AranyaForestGreen
+                                    color = MaterialTheme.colorScheme.primary
                                 )
                             }
                         }
@@ -445,7 +441,7 @@ fun PhrasesDialog(
                     TextButton(onClick = onDismiss) {
                         Text(
                             text = "Done",
-                            color = AranyaForestGreen,
+                            color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -469,7 +465,7 @@ fun FilterDialog(
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             shape = RoundedCornerShape(24.dp),
-            color = AranyaSurface,
+            color = MaterialTheme.colorScheme.surface,
             shadowElevation = 12.dp,
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -479,7 +475,7 @@ fun FilterDialog(
                     fontFamily = SerifFamily,
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
-                    color = AranyaForestGreenDark
+                    color = MaterialTheme.aranyaColors.headingGreen
                 )
                 Spacer(modifier = Modifier.height(12.dp))
 
@@ -495,14 +491,17 @@ fun FilterDialog(
                         RadioButton(
                             selected = selectedCategory == cat,
                             onClick = { onCategorySelected(cat) },
-                            colors = RadioButtonDefaults.colors(selectedColor = AranyaForestGreen)
+                            colors = RadioButtonDefaults.colors(
+                                selectedColor = MaterialTheme.colorScheme.primary,
+                                unselectedColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = cat,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Medium,
-                            color = AranyaTextPrimary
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                     }
                 }
@@ -510,7 +509,11 @@ fun FilterDialog(
                 Spacer(modifier = Modifier.height(16.dp))
                 Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
                     TextButton(onClick = onDismiss) {
-                        Text("Apply", color = AranyaForestGreen, fontWeight = FontWeight.Bold)
+                        Text(
+                            "Apply",
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold
+                        )
                     }
                 }
             }

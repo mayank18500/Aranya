@@ -9,16 +9,19 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,32 +29,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.aranya.data.model.CapabilityStatus
 import com.example.aranya.data.model.TravelPack
-import com.example.aranya.ui.theme.AranyaCardBorder
-import com.example.aranya.ui.theme.AranyaDanger
-import com.example.aranya.ui.theme.AranyaForestGreen
-import com.example.aranya.ui.theme.AranyaForestGreenDark
-import com.example.aranya.ui.theme.AranyaMintTint
-import com.example.aranya.ui.theme.AranyaMintTintLight
-import com.example.aranya.ui.theme.AranyaSage
-import com.example.aranya.ui.theme.AranyaSuccess
-import com.example.aranya.ui.theme.AranyaSurface
-import com.example.aranya.ui.theme.AranyaTextMuted
-import com.example.aranya.ui.theme.AranyaTextPrimary
-import com.example.aranya.ui.theme.AranyaTextSecondary
-import com.example.aranya.ui.theme.AranyaWarning
-import com.example.aranya.ui.theme.AranyaWarningBg
 import com.example.aranya.ui.theme.SerifFamily
+import com.example.aranya.ui.theme.aranyaColors
 
 /**
  * Standard brand top bar with Aranya leaf logo, title, and optional settings gear or back button.
@@ -64,6 +52,7 @@ fun AranyaTopBar(
     onBackClick: () -> Unit = {},
     showSettingsButton: Boolean = true,
     onSettingsClick: () -> Unit = {},
+    extraActions: @Composable RowScope.() -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Row(
@@ -78,15 +67,15 @@ fun AranyaTopBar(
                 modifier = Modifier
                     .size(40.dp)
                     .clip(CircleShape)
-                    .background(AranyaSurface)
-                    .border(1.dp, AranyaCardBorder, CircleShape)
+                    .background(MaterialTheme.colorScheme.surface)
+                    .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
                     .clickable(onClick = onBackClick),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = AranyaIcons.ArrowBack,
                     contentDescription = "Back",
-                    tint = AranyaTextPrimary,
+                    tint = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.size(18.dp)
                 )
             }
@@ -97,7 +86,7 @@ fun AranyaTopBar(
                     modifier = Modifier
                         .size(36.dp)
                         .clip(CircleShape)
-                        .background(AranyaForestGreen),
+                        .background(MaterialTheme.aranyaColors.brandGreen),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -114,14 +103,14 @@ fun AranyaTopBar(
                         fontFamily = SerifFamily,
                         fontSize = 22.sp,
                         fontWeight = FontWeight.Bold,
-                        color = AranyaForestGreenDark
+                        color = MaterialTheme.aranyaColors.headingGreen
                     )
                     if (subtitle != null) {
                         Text(
                             text = subtitle,
                             fontSize = 9.sp,
                             fontWeight = FontWeight.Bold,
-                            color = AranyaTextSecondary,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             letterSpacing = 1.2.sp
                         )
                     }
@@ -135,30 +124,38 @@ fun AranyaTopBar(
                 fontFamily = SerifFamily,
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
-                color = AranyaForestGreenDark,
-                modifier = Modifier.weight(1f, fill = false).padding(horizontal = 12.dp)
+                color = MaterialTheme.aranyaColors.headingGreen,
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .padding(horizontal = 12.dp)
             )
         }
 
-        if (showSettingsButton) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(AranyaSurface)
-                    .border(1.dp, AranyaCardBorder, CircleShape)
-                    .clickable(onClick = onSettingsClick),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = AranyaIcons.SettingsGear,
-                    contentDescription = "Settings",
-                    tint = AranyaTextPrimary,
-                    modifier = Modifier.size(20.dp)
-                )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            extraActions()
+            if (showSettingsButton) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surface)
+                        .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
+                        .clickable(onClick = onSettingsClick),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = AranyaIcons.SettingsGear,
+                        contentDescription = "Settings",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            } else {
+                Spacer(modifier = Modifier.size(40.dp))
             }
-        } else {
-            Spacer(modifier = Modifier.size(40.dp))
         }
     }
 }
@@ -175,7 +172,7 @@ fun AranyaBottomBar(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        color = AranyaSurface,
+        color = MaterialTheme.colorScheme.surface,
         tonalElevation = 8.dp,
         shadowElevation = 16.dp,
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
@@ -183,6 +180,7 @@ fun AranyaBottomBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .navigationBarsPadding()
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.SpaceAround,
             verticalAlignment = Alignment.CenterVertically
@@ -223,8 +221,8 @@ private fun BottomNavItem(
     onClick: () -> Unit
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val backgroundColor = if (isSelected) AranyaMintTint else Color.Transparent
-    val contentColor = if (isSelected) AranyaForestGreen else AranyaTextMuted
+    val backgroundColor = if (isSelected) MaterialTheme.aranyaColors.mintTint else Color.Transparent
+    val contentColor = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.aranyaColors.textMuted
 
     Column(
         modifier = Modifier
@@ -270,9 +268,9 @@ fun OfflineReadinessCard(
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .clickable(onClick = onClick),
-        color = AranyaMintTintLight,
+        color = MaterialTheme.aranyaColors.mintTintLight,
         shape = RoundedCornerShape(16.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, AranyaMintTint)
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.aranyaColors.mintTint)
     ) {
         Row(
             modifier = Modifier
@@ -285,7 +283,7 @@ fun OfflineReadinessCard(
                 Icon(
                     imageVector = AranyaIcons.ShieldCheck,
                     contentDescription = null,
-                    tint = AranyaForestGreen,
+                    tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(20.dp)
                 )
                 Spacer(modifier = Modifier.width(10.dp))
@@ -293,21 +291,21 @@ fun OfflineReadinessCard(
                     text = "Offline readiness",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = AranyaForestGreenDark
+                    color = MaterialTheme.aranyaColors.headingGreen
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = if (isReady) "Fully ready" else "Partially ready",
+                    text = if (isReady) "Fully ready" else readyCount,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Medium,
-                    color = AranyaForestGreen
+                    color = MaterialTheme.colorScheme.primary
                 )
                 Spacer(modifier = Modifier.width(4.dp))
                 Icon(
                     imageVector = AranyaIcons.ArrowForward,
                     contentDescription = null,
-                    tint = AranyaForestGreen,
+                    tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(14.dp)
                 )
             }
@@ -519,7 +517,7 @@ fun SectionHeader(
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.3.sp,
-                    color = AranyaSage
+                    color = MaterialTheme.aranyaColors.sage
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
@@ -527,7 +525,7 @@ fun SectionHeader(
                     fontFamily = SerifFamily,
                     fontSize = 22.sp,
                     fontWeight = FontWeight.Bold,
-                    color = AranyaForestGreenDark
+                    color = MaterialTheme.aranyaColors.headingGreen
                 )
             }
             if (actionText != null) {
@@ -535,7 +533,7 @@ fun SectionHeader(
                     text = actionText,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = AranyaForestGreen,
+                    color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
                         .clickable(onClick = onActionClick)
@@ -556,13 +554,24 @@ fun CapabilityRow(
     statusLabel: String,
     modifier: Modifier = Modifier
 ) {
+    val pillBg = when (status) {
+        CapabilityStatus.READY -> MaterialTheme.aranyaColors.mintTint
+        CapabilityStatus.PARTIALLY_AVAILABLE -> MaterialTheme.aranyaColors.warningBg
+        CapabilityStatus.NEEDS_DOWNLOAD -> MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+    }
+    val statusColor = when (status) {
+        CapabilityStatus.READY -> MaterialTheme.colorScheme.primary
+        CapabilityStatus.PARTIALLY_AVAILABLE -> MaterialTheme.aranyaColors.warning
+        CapabilityStatus.NEEDS_DOWNLOAD -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp)),
-        color = AranyaSurface,
+        color = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(14.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, AranyaCardBorder)
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     ) {
         Row(
             modifier = Modifier
@@ -577,13 +586,7 @@ fun CapabilityRow(
                     modifier = Modifier
                         .size(28.dp)
                         .clip(CircleShape)
-                        .background(
-                            when (status) {
-                                CapabilityStatus.READY -> AranyaMintTint
-                                CapabilityStatus.PARTIALLY_AVAILABLE -> AranyaWarningBg
-                                CapabilityStatus.NEEDS_DOWNLOAD -> AranyaCardBorder.copy(alpha = 0.5f)
-                            }
-                        ),
+                        .background(pillBg),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -593,11 +596,7 @@ fun CapabilityRow(
                             CapabilityStatus.NEEDS_DOWNLOAD -> AranyaIcons.Download
                         },
                         contentDescription = null,
-                        tint = when (status) {
-                            CapabilityStatus.READY -> AranyaForestGreen
-                            CapabilityStatus.PARTIALLY_AVAILABLE -> AranyaWarning
-                            CapabilityStatus.NEEDS_DOWNLOAD -> AranyaTextSecondary
-                        },
+                        tint = statusColor,
                         modifier = Modifier.size(15.dp)
                     )
                 }
@@ -606,7 +605,7 @@ fun CapabilityRow(
                     text = title,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium,
-                    color = AranyaTextPrimary
+                    color = MaterialTheme.colorScheme.onSurface
                 )
             }
 
@@ -614,13 +613,7 @@ fun CapabilityRow(
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(20.dp))
-                    .background(
-                        when (status) {
-                            CapabilityStatus.READY -> AranyaMintTint
-                            CapabilityStatus.PARTIALLY_AVAILABLE -> AranyaWarningBg
-                            CapabilityStatus.NEEDS_DOWNLOAD -> AranyaCardBorder.copy(alpha = 0.5f)
-                        }
-                    )
+                    .background(pillBg)
                     .padding(horizontal = 10.dp, vertical = 4.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -630,9 +623,9 @@ fun CapabilityRow(
                             .clip(CircleShape)
                             .background(
                                 when (status) {
-                                    CapabilityStatus.READY -> AranyaSuccess
-                                    CapabilityStatus.PARTIALLY_AVAILABLE -> AranyaWarning
-                                    CapabilityStatus.NEEDS_DOWNLOAD -> AranyaTextMuted
+                                    CapabilityStatus.READY -> MaterialTheme.aranyaColors.success
+                                    CapabilityStatus.PARTIALLY_AVAILABLE -> MaterialTheme.aranyaColors.warning
+                                    CapabilityStatus.NEEDS_DOWNLOAD -> MaterialTheme.aranyaColors.textMuted
                                 }
                             )
                     )
@@ -641,11 +634,7 @@ fun CapabilityRow(
                         text = statusLabel,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = when (status) {
-                            CapabilityStatus.READY -> AranyaForestGreen
-                            CapabilityStatus.PARTIALLY_AVAILABLE -> AranyaWarning
-                            CapabilityStatus.NEEDS_DOWNLOAD -> AranyaTextSecondary
-                        }
+                        color = statusColor
                     )
                 }
             }

@@ -3,18 +3,34 @@ package com.example.aranya.data.repository
 import com.example.aranya.data.model.ChatMessage
 import com.example.aranya.data.model.CitationChunk
 import com.example.aranya.data.model.MessageSender
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import java.util.UUID
+import kotlin.coroutines.cancellation.CancellationException
+
+enum class ModelStatusType {
+    INITIALIZING,
+    READY,
+    FALLBACK
+}
+
+data class AssistantModelStatus(
+    val type: ModelStatusType = ModelStatusType.INITIALIZING,
+    val label: String = "Checking model..."
+)
 
 interface AssistantRepository {
     val conversation: StateFlow<List<ChatMessage>>
     val isProcessing: StateFlow<Boolean>
+    val modelStatus: StateFlow<AssistantModelStatus>
     fun getSuggestedPrompts(regionId: String): List<String>
     suspend fun sendUserMessage(text: String, regionId: String)
+    fun stopGeneration()
     fun clearChat()
 }
 
@@ -25,6 +41,13 @@ class MockAssistantRepository : AssistantRepository {
 
     private val _isProcessing = MutableStateFlow(false)
     override val isProcessing: StateFlow<Boolean> = _isProcessing.asStateFlow()
+
+    private val _modelStatus = MutableStateFlow(
+        AssistantModelStatus(ModelStatusType.FALLBACK, "Offline · Field Guide")
+    )
+    override val modelStatus: StateFlow<AssistantModelStatus> = _modelStatus.asStateFlow()
+
+    private var activeJob: Job? = null
 
     override fun getSuggestedPrompts(regionId: String): List<String> {
         return listOf(
@@ -37,6 +60,7 @@ class MockAssistantRepository : AssistantRepository {
     }
 
     override suspend fun sendUserMessage(text: String, regionId: String) {
+        if (_isProcessing.value) return
         val userMsg = ChatMessage(
             id = UUID.randomUUID().toString(),
             sender = MessageSender.USER,
@@ -45,19 +69,33 @@ class MockAssistantRepository : AssistantRepository {
         _conversation.update { it + userMsg }
 
         _isProcessing.value = true
-        // Simulate local on-device neural inference delay (llama.cpp JNI extractive summarizer)
-        delay(700)
+        activeJob = currentCoroutineContext()[Job]
+        try {
+            // Simulate local on-device neural inference delay (llama.cpp JNI extractive summarizer)
+            delay(700)
 
-        // TODO: In production, query SQLite FTS5 index on .aranya pack with BM25 ranking
-        // TODO: Pass top 3 context chunks into on-device Qwen2.5-1.5B (GGUF Q4_K_M) via C++ JNI with temp=0.0
-        // TODO: If online, optionally augment with backend cloud LLM endpoint
-        val assistantResponse = generateExtractiveAnswer(text, regionId)
+            // TODO: In production, query SQLite FTS5 index on .aranya pack with BM25 ranking
+            // TODO: Pass top 3 context chunks into on-device Qwen2.5-1.5B (GGUF Q4_K_M) via C++ JNI with temp=0.0
+            // TODO: If online, optionally augment with backend cloud LLM endpoint
+            val assistantResponse = generateExtractiveAnswer(text, regionId)
 
-        _conversation.update { it + assistantResponse }
+            _conversation.update { it + assistantResponse }
+        } catch (e: CancellationException) {
+            throw e
+        } finally {
+            activeJob = null
+            _isProcessing.value = false
+        }
+    }
+
+    override fun stopGeneration() {
+        activeJob?.cancel()
+        activeJob = null
         _isProcessing.value = false
     }
 
     override fun clearChat() {
+        stopGeneration()
         _conversation.value = emptyList()
     }
 

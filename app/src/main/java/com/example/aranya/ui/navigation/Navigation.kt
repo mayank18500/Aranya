@@ -1,10 +1,25 @@
 package com.example.aranya.ui.navigation
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -13,6 +28,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import com.example.aranya.data.repository.AssistantRepository
 import com.example.aranya.data.repository.SafetyRepository
 import com.example.aranya.data.repository.SettingsRepository
@@ -25,7 +41,6 @@ import com.example.aranya.ui.screens.OfflineReadinessScreen
 import com.example.aranya.ui.screens.PackDetailScreen
 import com.example.aranya.ui.screens.SafetyScreen
 import com.example.aranya.ui.screens.SettingsScreen
-import com.example.aranya.ui.theme.AranyaBackground
 
 sealed class Screen {
     data class Main(val tab: Int = 0) : Screen()
@@ -33,6 +48,11 @@ sealed class Screen {
     object OfflineReadiness : Screen()
     object Settings : Screen()
 }
+
+private data class NavDestination(
+    val screen: Screen,
+    val tab: Int
+)
 
 @Composable
 fun AranyaApp(
@@ -57,14 +77,21 @@ fun AranyaApp(
     }
 
     val isMainScreen = currentScreen is Screen.Main
+    val density = LocalDensity.current
+    val isImeVisible = WindowInsets.ime.getBottom(density) > 0
+    val showBottomBar = isMainScreen && !(currentTab == 2 && isImeVisible)
 
     Scaffold(
         modifier = modifier
             .fillMaxSize()
-            .background(AranyaBackground),
-        containerColor = AranyaBackground,
+            .background(MaterialTheme.colorScheme.background),
+        containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
-            if (isMainScreen) {
+            AnimatedVisibility(
+                visible = showBottomBar,
+                enter = slideInVertically(tween(200)) { it } + fadeIn(tween(180)),
+                exit = slideOutVertically(tween(160)) { it } + fadeOut(tween(140))
+            ) {
                 AranyaBottomBar(
                     currentTab = currentTab,
                     onTabSelected = { tabIndex ->
@@ -78,79 +105,112 @@ fun AranyaApp(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .consumeWindowInsets(innerPadding)
+                .imePadding()
         ) {
-            when (currentScreen) {
-                is Screen.Main -> {
-                    when (currentTab) {
-                        0 -> HomeScreen(
+            val destination = NavDestination(
+                screen = currentScreen,
+                tab = if (currentScreen is Screen.Main) currentTab else -1
+            )
+
+            AnimatedContent(
+                targetState = destination,
+                transitionSpec = {
+                    val enteringDetail =
+                        targetState.screen !is Screen.Main && initialState.screen is Screen.Main
+                    val leavingDetail =
+                        targetState.screen is Screen.Main && initialState.screen !is Screen.Main
+                    when {
+                        enteringDetail -> {
+                            (slideInHorizontally(tween(240)) { it / 6 } + fadeIn(tween(220)))
+                                .togetherWith(fadeOut(tween(160)))
+                        }
+                        leavingDetail -> {
+                            fadeIn(tween(200))
+                                .togetherWith(
+                                    slideOutHorizontally(tween(220)) { it / 6 } + fadeOut(tween(180))
+                                )
+                        }
+                        else -> {
+                            fadeIn(tween(180)).togetherWith(fadeOut(tween(140)))
+                        }
+                    }
+                },
+                label = "AranyaScreenTransition"
+            ) { dest ->
+                when (val screen = dest.screen) {
+                    is Screen.Main -> {
+                        when (dest.tab) {
+                            0 -> HomeScreen(
+                                packRepository = packRepository,
+                                onNavigateToReadiness = {
+                                    screenStack.add(Screen.OfflineReadiness)
+                                },
+                                onNavigateToPackDetail = { packId ->
+                                    screenStack.add(Screen.PackDetail(packId))
+                                },
+                                onNavigateToExplore = {
+                                    currentTab = 1
+                                },
+                                onNavigateToAssistant = {
+                                    currentTab = 2
+                                },
+                                onNavigateToSafety = {
+                                    currentTab = 3
+                                },
+                                onNavigateToSettings = {
+                                    screenStack.add(Screen.Settings)
+                                }
+                            )
+                            1 -> ExploreScreen(
+                                packRepository = packRepository,
+                                onNavigateToPackDetail = { packId ->
+                                    screenStack.add(Screen.PackDetail(packId))
+                                },
+                                onNavigateToSettings = {
+                                    screenStack.add(Screen.Settings)
+                                }
+                            )
+                            2 -> AssistantScreen(
+                                assistantRepository = assistantRepository,
+                                onNavigateToSettings = {
+                                    screenStack.add(Screen.Settings)
+                                }
+                            )
+                            3 -> SafetyScreen(
+                                safetyRepository = safetyRepository,
+                                settingsRepository = settingsRepository,
+                                onNavigateToSettings = {
+                                    screenStack.add(Screen.Settings)
+                                }
+                            )
+                        }
+                    }
+                    is Screen.PackDetail -> {
+                        PackDetailScreen(
+                            packId = screen.packId,
                             packRepository = packRepository,
-                            onNavigateToReadiness = {
-                                screenStack.add(Screen.OfflineReadiness)
-                            },
-                            onNavigateToPackDetail = { packId ->
-                                screenStack.add(Screen.PackDetail(packId))
-                            },
-                            onNavigateToExplore = {
-                                currentTab = 1
-                            },
-                            onNavigateToAssistant = {
-                                currentTab = 2
-                            },
-                            onNavigateToSafety = {
-                                currentTab = 3
-                            },
-                            onNavigateToSettings = {
-                                screenStack.add(Screen.Settings)
-                            }
-                        )
-                        1 -> ExploreScreen(
-                            packRepository = packRepository,
-                            onNavigateToPackDetail = { packId ->
-                                screenStack.add(Screen.PackDetail(packId))
-                            },
-                            onNavigateToSettings = {
-                                screenStack.add(Screen.Settings)
-                            }
-                        )
-                        2 -> AssistantScreen(
-                            assistantRepository = assistantRepository,
-                            onNavigateToSettings = {
-                                screenStack.add(Screen.Settings)
-                            }
-                        )
-                        3 -> SafetyScreen(
-                            safetyRepository = safetyRepository,
-                            settingsRepository = settingsRepository,
-                            onNavigateToSettings = {
-                                screenStack.add(Screen.Settings)
+                            onBackClick = {
+                                if (screenStack.size > 1) screenStack.removeAt(screenStack.size - 1)
                             }
                         )
                     }
-                }
-                is Screen.PackDetail -> {
-                    PackDetailScreen(
-                        packId = currentScreen.packId,
-                        packRepository = packRepository,
-                        onBackClick = {
-                            if (screenStack.size > 1) screenStack.removeAt(screenStack.size - 1)
-                        }
-                    )
-                }
-                is Screen.OfflineReadiness -> {
-                    OfflineReadinessScreen(
-                        packRepository = packRepository,
-                        onBackClick = {
-                            if (screenStack.size > 1) screenStack.removeAt(screenStack.size - 1)
-                        }
-                    )
-                }
-                is Screen.Settings -> {
-                    SettingsScreen(
-                        settingsRepository = settingsRepository,
-                        onBackClick = {
-                            if (screenStack.size > 1) screenStack.removeAt(screenStack.size - 1)
-                        }
-                    )
+                    is Screen.OfflineReadiness -> {
+                        OfflineReadinessScreen(
+                            packRepository = packRepository,
+                            onBackClick = {
+                                if (screenStack.size > 1) screenStack.removeAt(screenStack.size - 1)
+                            }
+                        )
+                    }
+                    is Screen.Settings -> {
+                        SettingsScreen(
+                            settingsRepository = settingsRepository,
+                            onBackClick = {
+                                if (screenStack.size > 1) screenStack.removeAt(screenStack.size - 1)
+                            }
+                        )
+                    }
                 }
             }
         }

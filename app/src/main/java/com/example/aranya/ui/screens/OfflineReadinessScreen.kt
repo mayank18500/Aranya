@@ -24,6 +24,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -45,20 +46,8 @@ import com.example.aranya.data.repository.TravelPackRepository
 import com.example.aranya.ui.components.AranyaIcons
 import com.example.aranya.ui.components.AranyaTopBar
 import com.example.aranya.ui.components.CapabilityRow
-import com.example.aranya.ui.theme.AranyaCardBorder
-import com.example.aranya.ui.theme.AranyaDanger
-import com.example.aranya.ui.theme.AranyaDangerBg
-import com.example.aranya.ui.theme.AranyaForestGreen
-import com.example.aranya.ui.theme.AranyaForestGreenDark
-import com.example.aranya.ui.theme.AranyaMintTint
-import com.example.aranya.ui.theme.AranyaMintTintLight
-import com.example.aranya.ui.theme.AranyaSage
-import com.example.aranya.ui.theme.AranyaSuccess
-import com.example.aranya.ui.theme.AranyaSurface
-import com.example.aranya.ui.theme.AranyaTextMuted
-import com.example.aranya.ui.theme.AranyaTextPrimary
-import com.example.aranya.ui.theme.AranyaTextSecondary
 import com.example.aranya.ui.theme.SerifFamily
+import com.example.aranya.ui.theme.aranyaColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -105,8 +94,8 @@ fun OfflineReadinessScreen(
             // Readiness summary banner card
             Surface(
                 shape = RoundedCornerShape(20.dp),
-                color = AranyaMintTintLight,
-                border = androidx.compose.foundation.BorderStroke(1.dp, AranyaMintTint),
+                color = MaterialTheme.aranyaColors.mintTintLight,
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.aranyaColors.mintTint),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -118,14 +107,14 @@ fun OfflineReadinessScreen(
                         modifier = Modifier
                             .size(54.dp)
                             .clip(CircleShape)
-                            .background(AranyaSurface)
-                            .border(3.dp, AranyaForestGreen, CircleShape),
+                            .background(MaterialTheme.colorScheme.surface)
+                            .border(3.dp, MaterialTheme.colorScheme.primary, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = AranyaIcons.Check,
                             contentDescription = null,
-                            tint = AranyaForestGreen,
+                            tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(24.dp)
                         )
                     }
@@ -138,7 +127,7 @@ fun OfflineReadinessScreen(
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 1.2.sp,
-                            color = AranyaSage
+                            color = MaterialTheme.aranyaColors.sage
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
@@ -146,7 +135,7 @@ fun OfflineReadinessScreen(
                             fontFamily = SerifFamily,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
-                            color = AranyaForestGreenDark
+                            color = MaterialTheme.aranyaColors.headingGreen
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
@@ -155,7 +144,7 @@ fun OfflineReadinessScreen(
                             else
                                 "Core regional knowledge is available. Offline routing still needs a separate download.",
                             fontSize = 11.sp,
-                            color = AranyaTextSecondary,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             lineHeight = 15.sp
                         )
                     }
@@ -167,8 +156,8 @@ fun OfflineReadinessScreen(
             // Storage usage card
             Surface(
                 shape = RoundedCornerShape(16.dp),
-                color = AranyaSurface,
-                border = androidx.compose.foundation.BorderStroke(1.dp, AranyaCardBorder),
+                color = MaterialTheme.colorScheme.surface,
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -181,13 +170,13 @@ fun OfflineReadinessScreen(
                             modifier = Modifier
                                 .size(36.dp)
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(AranyaMintTint),
+                                .background(MaterialTheme.aranyaColors.mintTint),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = AranyaIcons.StorageDrive,
                                 contentDescription = null,
-                                tint = AranyaForestGreen,
+                                tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -196,13 +185,13 @@ fun OfflineReadinessScreen(
                             Text(
                                 text = "Aranya storage",
                                 fontSize = 11.sp,
-                                color = AranyaTextMuted
+                                color = MaterialTheme.aranyaColors.textMuted
                             )
                             Text(
                                 text = "308 MB used",
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = AranyaForestGreenDark
+                                color = MaterialTheme.aranyaColors.headingGreen
                             )
                         }
                     }
@@ -210,7 +199,7 @@ fun OfflineReadinessScreen(
                     Text(
                         text = "12.4 GB device free",
                         fontSize = 12.sp,
-                        color = AranyaTextSecondary
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -223,7 +212,7 @@ fun OfflineReadinessScreen(
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.3.sp,
-                color = AranyaSage
+                color = MaterialTheme.aranyaColors.sage
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
@@ -231,7 +220,7 @@ fun OfflineReadinessScreen(
                 fontFamily = SerifFamily,
                 fontSize = 22.sp,
                 fontWeight = FontWeight.Bold,
-                color = AranyaForestGreenDark
+                color = MaterialTheme.aranyaColors.headingGreen
             )
 
             Spacer(modifier = Modifier.height(14.dp))
@@ -261,8 +250,8 @@ fun OfflineReadinessScreen(
             // Last successful update card
             Surface(
                 shape = RoundedCornerShape(16.dp),
-                color = AranyaSurface,
-                border = androidx.compose.foundation.BorderStroke(1.dp, AranyaCardBorder),
+                color = MaterialTheme.colorScheme.surface,
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -274,7 +263,7 @@ fun OfflineReadinessScreen(
                         Icon(
                             imageVector = AranyaIcons.Refresh,
                             contentDescription = null,
-                            tint = AranyaForestGreen,
+                            tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(20.dp)
                         )
                         Spacer(modifier = Modifier.width(12.dp))
@@ -283,12 +272,12 @@ fun OfflineReadinessScreen(
                                 text = "Last successful update",
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = AranyaTextPrimary
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
                                 text = "18 Apr 2025 · Integrity verified",
                                 fontSize = 11.sp,
-                                color = AranyaTextMuted
+                                color = MaterialTheme.aranyaColors.textMuted
                             )
                         }
                     }
@@ -308,14 +297,14 @@ fun OfflineReadinessScreen(
                         if (isCheckingIntegrity) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(16.dp),
-                                color = AranyaForestGreen,
+                                color = MaterialTheme.colorScheme.primary,
                                 strokeWidth = 2.dp
                             )
                         } else {
                             Text(
                                 text = "Check",
                                 fontWeight = FontWeight.Bold,
-                                color = AranyaForestGreen
+                                color = MaterialTheme.colorScheme.primary
                             )
                         }
                     }
@@ -328,8 +317,8 @@ fun OfflineReadinessScreen(
             Button(
                 onClick = { showDeleteDialog = true },
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = AranyaDangerBg,
-                    contentColor = AranyaDanger
+                    containerColor = MaterialTheme.aranyaColors.dangerBg,
+                    contentColor = MaterialTheme.aranyaColors.danger
                 ),
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier
@@ -350,6 +339,9 @@ fun OfflineReadinessScreen(
     if (showDeleteDialog) {
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
+            containerColor = MaterialTheme.colorScheme.surface,
+            titleContentColor = MaterialTheme.aranyaColors.headingGreen,
+            textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             title = {
                 Text(
                     text = "Remove Himalayas pack?",
@@ -373,12 +365,16 @@ fun OfflineReadinessScreen(
                         }
                     }
                 ) {
-                    Text("Remove", color = AranyaDanger, fontWeight = FontWeight.Bold)
+                    Text(
+                        "Remove",
+                        color = MaterialTheme.aranyaColors.danger,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteDialog = false }) {
-                    Text("Cancel", color = AranyaTextPrimary)
+                    Text("Cancel", color = MaterialTheme.colorScheme.onSurface)
                 }
             }
         )

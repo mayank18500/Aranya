@@ -99,5 +99,5 @@ data class UserSettings(
     val storageUsedMb: Int = 308,
     val deviceFreeGb: Float = 12.4f,
     val locationPermissionEnabled: Boolean = false,
-    val themeMode: String = "Light"
+    val themeMode: String = "System default"
 )

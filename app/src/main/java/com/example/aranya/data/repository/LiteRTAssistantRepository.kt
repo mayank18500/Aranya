@@ -12,8 +12,10 @@ import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
 import com.google.ai.edge.litertlm.SamplerConfig
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,6 +28,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.Executors
+import kotlin.coroutines.cancellation.CancellationException
 
 class LiteRTAssistantRepository(
     private val context: Context,
@@ -39,6 +42,8 @@ class LiteRTAssistantRepository(
 
     private var engine: Engine? = null
     private var conversationEngine: Conversation? = null
+    @Volatile
+    private var activeGenerationJob: Job? = null
 
     private val _conversation = MutableStateFlow<List<ChatMessage>>(emptyList())
     override val conversation: StateFlow<List<ChatMessage>> = _conversation.asStateFlow()
@@ -49,6 +54,11 @@ class LiteRTAssistantRepository(
     private val _isModelLoaded = MutableStateFlow(false)
     val isModelLoaded: StateFlow<Boolean> = _isModelLoaded.asStateFlow()
 
+    private val _modelStatus = MutableStateFlow(
+        AssistantModelStatus(ModelStatusType.INITIALIZING, "Loading offline model...")
+    )
+    override val modelStatus: StateFlow<AssistantModelStatus> = _modelStatus.asStateFlow()
+
     init {
         // Asynchronously check for model and initialize off the main thread
         scope.launch {
@@ -57,24 +67,45 @@ class LiteRTAssistantRepository(
     }
 
     private suspend fun initEngineIfAvailable() = mutex.withLock {
+        _modelStatus.value = AssistantModelStatus(ModelStatusType.INITIALIZING, "Loading offline model...")
         val modelFile = findModelFile()
         if (modelFile == null || !modelFile.exists()) {
             _isModelLoaded.value = false
+            _modelStatus.value = AssistantModelStatus(ModelStatusType.FALLBACK, "Offline · Field Guide")
             return@withLock
         }
+
+        val modelLabel = displayModelName(modelFile.name)
 
         // Try GPU backend first, fallback to multi-threaded CPU
         android.util.Log.d("LiteRT", "Attempting initialization with GPU...")
         var loaded = tryInitWithBackend(modelFile.absolutePath, Backend.GPU())
-        if (!loaded) {
-            val cores = Runtime.getRuntime().availableProcessors()
-            val cpuThreads = (cores - 2).coerceAtLeast(4)
-            android.util.Log.d("LiteRT", "GPU init failed, falling back to CPU with $cpuThreads threads (total cores: $cores)...")
-            loaded = tryInitWithBackend(modelFile.absolutePath, Backend.CPU(threadCount = cpuThreads))
+        if (loaded) {
+            _isModelLoaded.value = true
+            _modelStatus.value = AssistantModelStatus(ModelStatusType.READY, "Offline · $modelLabel (GPU)")
+            return@withLock
         }
+
+        val cores = Runtime.getRuntime().availableProcessors()
+        val cpuThreads = (cores - 2).coerceAtLeast(4)
+        android.util.Log.d("LiteRT", "GPU init failed, falling back to CPU with $cpuThreads threads (total cores: $cores)...")
+        loaded = tryInitWithBackend(modelFile.absolutePath, Backend.CPU(threadCount = cpuThreads))
         android.util.Log.d("LiteRT", "Model loaded successfully? $loaded")
 
         _isModelLoaded.value = loaded
+        _modelStatus.value = if (loaded) {
+            AssistantModelStatus(ModelStatusType.READY, "Offline · $modelLabel")
+        } else {
+            AssistantModelStatus(ModelStatusType.FALLBACK, "Offline · Field Guide")
+        }
+    }
+
+    private fun displayModelName(fileName: String): String {
+        return if (fileName == "model.litertlm") {
+            "On-Device LLM"
+        } else {
+            fileName.removeSuffix(".litertlm")
+        }
     }
 
     private fun tryInitWithBackend(modelPath: String, backend: Backend): Boolean {
@@ -136,6 +167,7 @@ class LiteRTAssistantRepository(
     }
 
     override suspend fun sendUserMessage(text: String, regionId: String) {
+        if (_isProcessing.value) return
         val userMsg = ChatMessage(
             id = UUID.randomUUID().toString(),
             sender = MessageSender.USER,
@@ -164,9 +196,10 @@ class LiteRTAssistantRepository(
             _conversation.update { it + initialAssistantMsg }
 
             withContext(singleThreadDispatcher) {
+                activeGenerationJob = currentCoroutineContext()[Job]
+                val fullText = StringBuilder()
                 try {
                     val stream = activeConv.sendMessageAsync(text)
-                    val fullText = StringBuilder()
                     var lastUiUpdate = System.currentTimeMillis()
 
                     stream.collect { chunk ->
@@ -191,6 +224,18 @@ class LiteRTAssistantRepository(
                             if (msg.id == assistantMsgId) msg.copy(text = currentText) else msg
                         }
                     }
+                } catch (e: CancellationException) {
+                    val partial = fullText.toString().trimEnd()
+                    _conversation.update { list ->
+                        if (partial.isEmpty()) {
+                            list.filterNot { it.id == assistantMsgId }
+                        } else {
+                            list.map { msg ->
+                                if (msg.id == assistantMsgId) msg.copy(text = partial) else msg
+                            }
+                        }
+                    }
+                    throw e
                 } catch (e: Exception) {
                     _conversation.update { list ->
                         list.map { msg ->
@@ -200,32 +245,47 @@ class LiteRTAssistantRepository(
                         }
                     }
                 } finally {
+                    activeGenerationJob = null
                     _isProcessing.value = false
                 }
             }
         } else {
             // Model file not yet installed on device: use informative message + extractive fallback
-            val fallbackMsg = ChatMessage(
-                id = UUID.randomUUID().toString(),
-                sender = MessageSender.ASSISTANT,
-                text = getModelNotLoadedNotice(text, regionId),
-                citations = listOf(
-                    CitationChunk(
-                        section = "Offline Regional Field Guide",
-                        snippet = "Extractive backup active until .litertlm weights are pushed to device",
-                        packRef = "$regionId v1.4"
+            activeGenerationJob = currentCoroutineContext()[Job]
+            try {
+                delay(500)
+                val fallbackMsg = ChatMessage(
+                    id = UUID.randomUUID().toString(),
+                    sender = MessageSender.ASSISTANT,
+                    text = getModelNotLoadedNotice(text, regionId),
+                    citations = listOf(
+                        CitationChunk(
+                            section = "Offline Regional Field Guide",
+                            snippet = "Extractive backup active until .litertlm weights are pushed to device",
+                            packRef = "$regionId v1.4"
+                        )
                     )
                 )
-            )
-            delay(500)
-            _conversation.update { it + fallbackMsg }
-            _isProcessing.value = false
+                _conversation.update { it + fallbackMsg }
+            } catch (e: CancellationException) {
+                throw e
+            } finally {
+                activeGenerationJob = null
+                _isProcessing.value = false
+            }
         }
     }
 
+    override fun stopGeneration() {
+        try {
+            conversationEngine?.cancelProcess()
+        } catch (_: Exception) {}
+        activeGenerationJob?.cancel()
+        activeGenerationJob = null
+        _isProcessing.value = false
+    }
+
     private fun getModelNotLoadedNotice(query: String, region: String): String {
-        val mockAnswer = (fallbackRepository as? MockAssistantRepository)
-        // Check if query matches mock topics
         return "💡 [On-Device Model Notice]: LiteRT-LM engine is integrated!\n" +
                 "To run LLM inference fully offline, push a `.litertlm` model (e.g. Qwen 0.6B) to the app:\n" +
                 "• `adb push <model>.litertlm /data/local/tmp/model.litertlm`\n" +
@@ -236,6 +296,7 @@ class LiteRTAssistantRepository(
     }
 
     override fun clearChat() {
+        stopGeneration()
         _conversation.value = emptyList()
         scope.launch {
             mutex.withLock {

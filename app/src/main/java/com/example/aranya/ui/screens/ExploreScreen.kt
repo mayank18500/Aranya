@@ -18,9 +18,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -40,16 +41,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.aranya.data.repository.TravelPackRepository
 import com.example.aranya.ui.components.AranyaIcons
+import com.example.aranya.ui.components.AranyaTopBar
 import com.example.aranya.ui.components.FilterDialog
 import com.example.aranya.ui.components.TravelPackCard
-import com.example.aranya.ui.theme.AranyaCardBorder
-import com.example.aranya.ui.theme.AranyaForestGreen
-import com.example.aranya.ui.theme.AranyaForestGreenDark
-import com.example.aranya.ui.theme.AranyaSurface
-import com.example.aranya.ui.theme.AranyaTextMuted
-import com.example.aranya.ui.theme.AranyaTextPrimary
-import com.example.aranya.ui.theme.AranyaTextSecondary
 import com.example.aranya.ui.theme.SerifFamily
+import com.example.aranya.ui.theme.aranyaColors
 
 @Composable
 fun ExploreScreen(
@@ -70,75 +66,24 @@ fun ExploreScreen(
     val categories = listOf("All", "Mountains", "Forests", "Cities", "Coastal", "Culture")
 
     Column(modifier = modifier.fillMaxSize()) {
-        // Top Header
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(AranyaForestGreen),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = AranyaIcons.Leaf,
-                        contentDescription = "Aranya Logo",
-                        tint = Color.White,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.width(10.dp))
-                Column {
-                    Text(
-                        text = "Aranya",
-                        fontFamily = SerifFamily,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = AranyaForestGreenDark
-                    )
-                }
-            }
+        // Unified Brand Top Header
+        AranyaTopBar(
+            subtitle = "CHOOSE WHAT YOU WANT TO TAKE OFFLINE",
+            showBackButton = false,
+            showSettingsButton = true,
+            onSettingsClick = onNavigateToSettings
+        )
 
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = "Explore the world",
-                    fontFamily = SerifFamily,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = AranyaForestGreenDark
-                )
-                Text(
-                    text = "Choose what you want to take offline",
-                    fontSize = 11.sp,
-                    color = AranyaTextSecondary
-                )
-            }
-
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(AranyaSurface)
-                    .border(1.dp, AranyaCardBorder, CircleShape)
-                    .clickable(onClick = onNavigateToSettings),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = AranyaIcons.SettingsGear,
-                    contentDescription = "Settings",
-                    tint = AranyaTextPrimary,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
+        Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+            Text(
+                text = "Explore the world",
+                fontFamily = SerifFamily,
+                fontSize = 26.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.aranyaColors.headingGreen
+            )
+            Spacer(modifier = Modifier.height(10.dp))
         }
-
-        Spacer(modifier = Modifier.height(10.dp))
 
         // Search Input Bar
         OutlinedTextField(
@@ -148,23 +93,37 @@ fun ExploreScreen(
                 Text(
                     text = "Search regions or countries",
                     fontSize = 14.sp,
-                    color = AranyaTextMuted
+                    color = MaterialTheme.aranyaColors.textMuted
                 )
             },
             leadingIcon = {
                 Icon(
                     imageVector = AranyaIcons.Search,
                     contentDescription = "Search",
-                    tint = AranyaTextSecondary,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(18.dp)
                 )
             },
+            trailingIcon = {
+                if (searchQuery.isNotEmpty()) {
+                    IconButton(onClick = { searchQuery = "" }) {
+                        Icon(
+                            imageVector = AranyaIcons.Close,
+                            contentDescription = "Clear search",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            },
             shape = RoundedCornerShape(16.dp),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = AranyaSurface,
-                unfocusedContainerColor = AranyaSurface,
-                focusedBorderColor = AranyaForestGreen,
-                unfocusedBorderColor = AranyaCardBorder
+                focusedContainerColor = MaterialTheme.colorScheme.surface,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                unfocusedTextColor = MaterialTheme.colorScheme.onSurface
             ),
             singleLine = true,
             modifier = Modifier
@@ -184,10 +143,14 @@ fun ExploreScreen(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(20.dp))
-                        .background(if (isSelected) AranyaForestGreen else AranyaSurface)
+                        .background(
+                            if (isSelected) MaterialTheme.aranyaColors.brandGreen
+                            else MaterialTheme.colorScheme.surface
+                        )
                         .border(
                             width = 1.dp,
-                            color = if (isSelected) AranyaForestGreen else AranyaCardBorder,
+                            color = if (isSelected) MaterialTheme.aranyaColors.brandGreen
+                            else MaterialTheme.colorScheme.outline,
                             shape = RoundedCornerShape(20.dp)
                         )
                         .clickable { selectedCategory = cat }
@@ -197,7 +160,7 @@ fun ExploreScreen(
                         text = cat,
                         fontSize = 12.sp,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                        color = if (isSelected) Color.White else AranyaTextPrimary
+                        color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface
                     )
                 }
             }
@@ -217,16 +180,16 @@ fun ExploreScreen(
                 text = "${filteredPacks.size} regional sample packs",
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Medium,
-                color = AranyaTextSecondary
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
             Surface(
                 modifier = Modifier
                     .clip(RoundedCornerShape(12.dp))
                     .clickable { showFilterDialog = true },
-                color = AranyaSurface,
+                color = MaterialTheme.colorScheme.surface,
                 shape = RoundedCornerShape(12.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, AranyaCardBorder)
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -235,7 +198,7 @@ fun ExploreScreen(
                     Icon(
                         imageVector = AranyaIcons.Sliders,
                         contentDescription = "Filters",
-                        tint = AranyaForestGreen,
+                        tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
@@ -243,7 +206,7 @@ fun ExploreScreen(
                         text = "Filters",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = AranyaForestGreenDark
+                        color = MaterialTheme.aranyaColors.headingGreen
                     )
                 }
             }
@@ -270,18 +233,18 @@ fun ExploreScreen(
                             fontFamily = SerifFamily,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
-                            color = AranyaForestGreenDark
+                            color = MaterialTheme.aranyaColors.headingGreen
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             text = "Try adjusting your search query or filters.",
                             fontSize = 13.sp,
-                            color = AranyaTextSecondary
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
             } else {
-                items(filteredPacks) { pack ->
+                items(filteredPacks, key = { it.id }) { pack ->
                     TravelPackCard(
                         pack = pack,
                         onClick = { onNavigateToPackDetail(pack.id) }
