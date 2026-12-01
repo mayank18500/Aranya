@@ -18,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -36,23 +37,24 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.aranya.data.model.SafetyTopic
 import com.example.aranya.data.repository.SafetyRepository
 import com.example.aranya.data.repository.SettingsRepository
+import com.example.aranya.data.repository.TravelPackRepository
 import com.example.aranya.ui.components.AranyaIcons
 import com.example.aranya.ui.components.AranyaTopBar
 import com.example.aranya.ui.components.ChecklistDialog
 import com.example.aranya.ui.components.EmergencyDialog
 import com.example.aranya.ui.components.PhrasesDialog
 import com.example.aranya.ui.components.SafetyTopicDialog
-import com.example.aranya.ui.theme.SerifFamily
 import com.example.aranya.ui.theme.aranyaColors
 
 @Composable
 fun SafetyScreen(
     safetyRepository: SafetyRepository,
     settingsRepository: SettingsRepository,
+    packRepository: TravelPackRepository,
+    onNavigateToReadiness: () -> Unit,
     onNavigateToSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -61,6 +63,8 @@ fun SafetyScreen(
 
     val checklist by safetyRepository.checklist.collectAsState()
     val settings by settingsRepository.settings.collectAsState()
+    val packs by packRepository.travelPacks.collectAsState()
+    val downloadedCount = packs.count { it.isDownloaded }
 
     var showEmergencyDialog by remember { mutableStateOf(false) }
     var showChecklistDialog by remember { mutableStateOf(false) }
@@ -76,286 +80,218 @@ fun SafetyScreen(
             .fillMaxSize()
             .verticalScroll(scrollState)
     ) {
-        // Top Bar with Settings
         AranyaTopBar(
-            subtitle = "WANDER FURTHER. WORRY LESS.",
+            title = "Safety",
+            offlineStatusText = if (downloadedCount > 0) "$downloadedCount offline" else "Offline ready",
+            onOfflineStatusClick = onNavigateToReadiness,
             showBackButton = false,
             showSettingsButton = true,
             onSettingsClick = onNavigateToSettings
         )
 
-        // Hero Header Card (Dark green)
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            color = MaterialTheme.aranyaColors.safetyHeroBg,
-            shape = RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)
+        // Calm Forest Green editorial header band
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.aranyaColors.safetyHeroBg)
+                .padding(horizontal = 20.dp, vertical = 22.dp)
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 24.dp)
-            ) {
+            Column {
                 Text(
                     text = "PREPARED, NOT ALARMED",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.3.sp,
-                    color = Color.White.copy(alpha = 0.85f)
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Color.White.copy(alpha = 0.8f)
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "Stay safe\nout there.",
-                    fontFamily = SerifFamily,
-                    fontSize = 32.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                    lineHeight = 38.sp
+                    text = "Stay safe out there.",
+                    style = MaterialTheme.typography.displayLarge,
+                    color = Color.White
                 )
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Know what to do before you need it.",
-                    fontSize = 13.sp,
-                    color = Color.White.copy(alpha = 0.88f)
+                    text = "Essential offline contacts, preparation checklists, and terrain notes.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color.White.copy(alpha = 0.86f)
                 )
             }
         }
 
         Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
-
-            // Region Status Card
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                modifier = Modifier.fillMaxWidth()
+            // Active region & GPS permission strip
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = AranyaIcons.LocationOn,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Column {
-                                Text(
-                                    text = "Selected region",
-                                    fontSize = 10.sp,
-                                    color = MaterialTheme.aranyaColors.textMuted
-                                )
-                                Text(
-                                    text = "Himalayas",
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.aranyaColors.headingGreen
-                                )
-                            }
+                Column {
+                    Text(
+                        text = "Himalayas safety guide",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.aranyaColors.headingColor
+                    )
+                    Text(
+                        text = "Reviewed 18 Apr 2025 · Available offline",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(MaterialTheme.aranyaColors.sandTintSoft)
+                        .clickable {
+                            settingsRepository.toggleLocationPermission(!settings.locationPermissionEnabled)
+                            val status = if (!settings.locationPermissionEnabled) "Enabled" else "Disabled"
+                            Toast.makeText(context, "Location permission: $status", Toast.LENGTH_SHORT).show()
                         }
-
-                        // Status pill
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(MaterialTheme.aranyaColors.mintTint)
-                                .padding(horizontal = 10.dp, vertical = 4.dp)
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(6.dp)
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.aranyaColors.success)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = "Safety pack installed",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = AranyaIcons.Check,
-                                contentDescription = null,
-                                tint = MaterialTheme.aranyaColors.sage,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = "Sample reviewed 18 Apr 2025",
-                                fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable {
-                                    settingsRepository.toggleLocationPermission(!settings.locationPermissionEnabled)
-                                    val status = if (!settings.locationPermissionEnabled) "Enabled" else "Disabled"
-                                    Toast.makeText(context, "Location permission: $status", Toast.LENGTH_SHORT).show()
-                                }
-                                .padding(2.dp)
-                        ) {
-                            Icon(
-                                imageVector = AranyaIcons.LocationOn,
-                                contentDescription = null,
-                                tint = if (settings.locationPermissionEnabled) {
-                                    MaterialTheme.aranyaColors.success
-                                } else {
-                                    MaterialTheme.aranyaColors.textMuted
-                                },
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = if (settings.locationPermissionEnabled) "Location on" else "Location permission off",
-                                fontSize = 11.sp,
-                                color = if (settings.locationPermissionEnabled) {
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (settings.locationPermissionEnabled) {
                                     MaterialTheme.aranyaColors.success
                                 } else {
                                     MaterialTheme.aranyaColors.textMuted
                                 }
                             )
-                        }
-                    }
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = if (settings.locationPermissionEnabled) "Location on" else "Location off",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
                 }
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(18.dp))
 
-            // Quick Access Section
             Text(
-                text = "QUICK ACCESS",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.3.sp,
-                color = MaterialTheme.aranyaColors.sage
+                text = "FIELD REFERENCES",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.aranyaColors.textMuted
             )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = "What do you need?",
-                fontFamily = SerifFamily,
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.aranyaColors.headingGreen
-            )
+            Spacer(modifier = Modifier.height(10.dp))
 
-            Spacer(modifier = Modifier.height(14.dp))
-
-            // Quick Access Cards Stack
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                // 1. Emergency information (Warm amber tinted card)
-                SafetyActionCard(
+            // Highlighted calm emergency reference block
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.aranyaColors.emergencyCardBg,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable { showEmergencyDialog = true }
+            ) {
+                SafetyActionRowContent(
                     title = "Emergency information",
-                    subtitle = "Verified contacts and clear instructions",
+                    subtitle = "Verified responder numbers and offline instructions",
                     icon = AranyaIcons.Warning,
-                    iconBg = MaterialTheme.aranyaColors.warningBg,
                     iconTint = MaterialTheme.aranyaColors.warning,
-                    cardBg = MaterialTheme.aranyaColors.emergencyCardBg,
-                    onClick = { showEmergencyDialog = true }
-                )
-
-                // 2. Before you go (Checklist)
-                SafetyActionCard(
-                    title = "Before you go",
-                    subtitle = "A practical trip-preparation checklist",
-                    icon = AranyaIcons.Check,
-                    iconBg = MaterialTheme.aranyaColors.mintTint,
-                    iconTint = MaterialTheme.colorScheme.primary,
-                    cardBg = MaterialTheme.colorScheme.surface,
-                    onClick = { showChecklistDialog = true }
-                )
-
-                // 3. Trail & terrain safety
-                SafetyActionCard(
-                    title = "Trail & terrain safety",
-                    subtitle = "Mountain precautions and preparedness",
-                    icon = AranyaIcons.Trail,
-                    iconBg = MaterialTheme.aranyaColors.mintTintLight,
-                    iconTint = MaterialTheme.aranyaColors.sage,
-                    cardBg = MaterialTheme.colorScheme.surface,
-                    onClick = {
-                        selectedSafetyTopic = safetyTopics.find { it.id == "topic_trail" }
-                    }
-                )
-
-                // 4. Local hazards
-                SafetyActionCard(
-                    title = "Local hazards",
-                    subtitle = "Reviewed information for this region",
-                    icon = AranyaIcons.ShieldCheck,
-                    iconBg = MaterialTheme.aranyaColors.mintTintLight,
-                    iconTint = MaterialTheme.colorScheme.primary,
-                    cardBg = MaterialTheme.colorScheme.surface,
-                    onClick = {
-                        selectedSafetyTopic = safetyTopics.find { it.id == "topic_hazards" }
-                    }
-                )
-
-                // 5. Useful phrases
-                SafetyActionCard(
-                    title = "Useful phrases",
-                    subtitle = "Emergency communication phrases",
-                    icon = AranyaIcons.Translate,
-                    iconBg = MaterialTheme.aranyaColors.mintTintLight,
-                    iconTint = MaterialTheme.colorScheme.primary,
-                    cardBg = MaterialTheme.colorScheme.surface,
-                    onClick = { showPhrasesDialog = true }
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp)
                 )
             }
+
+            Spacer(modifier = Modifier.height(12.dp))
+            HorizontalDivider(color = MaterialTheme.aranyaColors.divider)
+
+            // Hairline-divided safety references
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { showChecklistDialog = true }
+            ) {
+                val doneCount = checklist.count { it.isCompleted }
+                SafetyActionRowContent(
+                    title = "Before you go",
+                    subtitle = "$doneCount of ${checklist.size} trip items checked",
+                    icon = AranyaIcons.Check,
+                    iconTint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(vertical = 14.dp)
+                )
+            }
+            HorizontalDivider(color = MaterialTheme.aranyaColors.divider)
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        selectedSafetyTopic = safetyTopics.find { it.id == "topic_trail" }
+                    }
+            ) {
+                SafetyActionRowContent(
+                    title = "Trail & terrain safety",
+                    subtitle = "Altitude, weather shifts, and ridge precautions",
+                    icon = AranyaIcons.Trail,
+                    iconTint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(vertical = 14.dp)
+                )
+            }
+            HorizontalDivider(color = MaterialTheme.aranyaColors.divider)
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        selectedSafetyTopic = safetyTopics.find { it.id == "topic_hazards" }
+                    }
+            ) {
+                SafetyActionRowContent(
+                    title = "Local hazards",
+                    subtitle = "Wildlife etiquette and regional seasonal risks",
+                    icon = AranyaIcons.ShieldCheck,
+                    iconTint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(vertical = 14.dp)
+                )
+            }
+            HorizontalDivider(color = MaterialTheme.aranyaColors.divider)
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { showPhrasesDialog = true }
+            ) {
+                SafetyActionRowContent(
+                    title = "Useful phrases",
+                    subtitle = "Emergency communication with local pronunciation",
+                    icon = AranyaIcons.Translate,
+                    iconTint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(vertical = 14.dp)
+                )
+            }
+            HorizontalDivider(color = MaterialTheme.aranyaColors.divider)
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            // Emergency limitation disclaimer notice
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.aranyaColors.mintTintLight,
-                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.aranyaColors.mintTint),
+            // Honest offline disclaimer
+            Row(
+                verticalAlignment = Alignment.Top,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Row(
-                    modifier = Modifier.padding(14.dp),
-                    verticalAlignment = Alignment.Top
-                ) {
-                    Icon(
-                        imageVector = AranyaIcons.Info,
-                        contentDescription = null,
-                        tint = MaterialTheme.aranyaColors.sage,
-                        modifier = Modifier
-                            .size(18.dp)
-                            .padding(top = 2.dp)
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Text(
-                        text = "This app cannot call emergency services or transmit your location while offline. Use a satellite communicator or local emergency systems when needed.",
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        lineHeight = 16.sp
-                    )
-                }
+                Icon(
+                    imageVector = AranyaIcons.Info,
+                    contentDescription = null,
+                    tint = MaterialTheme.aranyaColors.textMuted,
+                    modifier = Modifier
+                        .size(16.dp)
+                        .padding(top = 2.dp)
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    text = "Aranya cannot place calls or broadcast your location without cellular service. Carry a dedicated satellite messenger or local emergency radio in remote backcountry.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
 
-            Spacer(modifier = Modifier.height(28.dp))
+            Spacer(modifier = Modifier.height(24.dp))
         }
     }
 
@@ -390,74 +326,50 @@ fun SafetyScreen(
 }
 
 @Composable
-private fun SafetyActionCard(
+private fun SafetyActionRowContent(
     title: String,
     subtitle: String,
     icon: ImageVector,
-    iconBg: Color,
     iconTint: Color,
-    cardBg: Color,
-    onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = cardBg,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        shadowElevation = 1.dp,
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier.weight(1f),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(iconBg),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = iconTint,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.width(14.dp))
-                Column {
-                    Text(
-                        text = title,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.aranyaColors.headingGreen
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = subtitle,
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
             Icon(
-                imageVector = AranyaIcons.ArrowForward,
+                imageVector = icon,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(16.dp)
+                tint = iconTint,
+                modifier = Modifier.size(19.dp)
             )
+            Spacer(modifier = Modifier.width(14.dp))
+            Column {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.aranyaColors.headingColor
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
+        Spacer(modifier = Modifier.width(8.dp))
+        Icon(
+            imageVector = AranyaIcons.ArrowForward,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(16.dp)
+        )
     }
 }

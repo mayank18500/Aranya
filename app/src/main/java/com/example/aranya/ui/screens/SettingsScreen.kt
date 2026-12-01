@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -25,7 +24,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -44,11 +42,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.aranya.data.repository.SettingsRepository
 import com.example.aranya.ui.components.AranyaIcons
 import com.example.aranya.ui.components.AranyaTopBar
-import com.example.aranya.ui.theme.SerifFamily
 import com.example.aranya.ui.theme.aranyaColors
 
 @Composable
@@ -73,7 +69,6 @@ fun SettingsScreen(
             .fillMaxSize()
             .verticalScroll(scrollState)
     ) {
-        // Top Bar
         AranyaTopBar(
             title = "Settings",
             showBackButton = true,
@@ -82,318 +77,230 @@ fun SettingsScreen(
         )
 
         Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+            Spacer(modifier = Modifier.height(6.dp))
 
-            // Brand Profile / About Header Card
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                modifier = Modifier.fillMaxWidth()
+            // Quiet brand identity summary
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(vertical = 8.dp)
             ) {
-                Column(
-                    modifier = Modifier.padding(20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(MaterialTheme.aranyaColors.brandGreen),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.aranyaColors.brandGreen),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = AranyaIcons.Leaf,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = "Aranya",
-                            fontFamily = SerifFamily,
-                            fontSize = 24.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.aranyaColors.headingGreen
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Icon(
+                        imageVector = AranyaIcons.Leaf,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Column {
                     Text(
-                        text = "Prepare once. Stay capable anywhere.",
-                        fontSize = 12.sp,
+                        text = "Aranya",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.aranyaColors.headingColor
+                    )
+                    Text(
+                        text = "Offline travel companion · No account required",
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(MaterialTheme.aranyaColors.mintTint)
-                            .padding(horizontal = 10.dp, vertical = 4.dp)
-                    ) {
-                        Text(
-                            text = "• No account required",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
                 }
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(22.dp))
 
             // Section 1: APPEARANCE
             Text(
                 text = "APPEARANCE",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.3.sp,
-                color = MaterialTheme.aranyaColors.sage
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.aranyaColors.textMuted
             )
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(8.dp))
+            HorizontalDivider(color = MaterialTheme.aranyaColors.divider)
 
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .clickable { showThemeDialog = true }
-            ) {
-                Row(
-                    modifier = Modifier.padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(MaterialTheme.aranyaColors.mintTint),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = AranyaIcons.Leaf,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        val isSystemDark = isSystemInDarkTheme()
-                        val themeSubtitle = if (settings.themeMode == "System default") {
-                            "System default (${if (isSystemDark) "Dark" else "Light"})"
-                        } else {
-                            settings.themeMode
-                        }
-                        Column {
-                            Text(
-                                text = "Theme",
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.aranyaColors.headingGreen
-                            )
-                            Text(
-                                text = themeSubtitle,
-                                fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-
-                    Text(
-                        text = settings.themeMode,
-                        fontSize = 12.sp,
-                        color = MaterialTheme.aranyaColors.textMuted
-                    )
-                }
+            val isSystemDark = isSystemInDarkTheme()
+            val themeSubtitle = if (settings.themeMode == "System default") {
+                "System default (${if (isSystemDark) "Dark" else "Light"})"
+            } else {
+                settings.themeMode
             }
+            SettingsRowItem(
+                icon = AranyaIcons.Leaf,
+                title = "Theme",
+                subtitle = themeSubtitle,
+                onClick = { showThemeDialog = true }
+            )
+            HorizontalDivider(color = MaterialTheme.aranyaColors.divider)
 
             Spacer(modifier = Modifier.height(24.dp))
 
             // Section 2: DOWNLOADS & DEVICE
             Text(
                 text = "DOWNLOADS & DEVICE",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.3.sp,
-                color = MaterialTheme.aranyaColors.sage
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.aranyaColors.textMuted
             )
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(8.dp))
+            HorizontalDivider(color = MaterialTheme.aranyaColors.divider)
 
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                modifier = Modifier.fillMaxWidth()
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Column {
-                    // Item 1: Wi-Fi-only downloads (Switch)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            SettingsIconBox(icon = AranyaIcons.Download)
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column {
-                                Text(
-                                    text = "Wi-Fi-only downloads",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.aranyaColors.headingGreen
-                                )
-                                Text(
-                                    text = "Save mobile data",
-                                    fontSize = 11.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                        Switch(
-                            checked = settings.wifiOnlyDownloads,
-                            onCheckedChange = { settingsRepository.setWifiOnly(it) },
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = Color.White,
-                                checkedTrackColor = MaterialTheme.aranyaColors.brandGreen,
-                                uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
-                                uncheckedBorderColor = MaterialTheme.colorScheme.outline
-                            )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = AranyaIcons.Download,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(19.dp)
+                    )
+                    Spacer(modifier = Modifier.width(14.dp))
+                    Column {
+                        Text(
+                            text = "Wi-Fi-only downloads",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.aranyaColors.headingColor
+                        )
+                        Text(
+                            text = "Avoid mobile data for regional packs",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-
-                    HorizontalDivider(color = MaterialTheme.aranyaColors.divider)
-
-                    // Item 2: Language
-                    SettingsNavigationItem(
-                        icon = AranyaIcons.Globe,
-                        title = "Language",
-                        subtitle = settings.selectedLanguage,
-                        onClick = { showLanguageDialog = true }
-                    )
-
-                    HorizontalDivider(color = MaterialTheme.aranyaColors.divider)
-
-                    // Item 3: Download preferences
-                    SettingsNavigationItem(
-                        icon = AranyaIcons.Download,
-                        title = "Download preferences",
-                        subtitle = settings.downloadPreference,
-                        onClick = {
-                            Toast.makeText(context, "Preferences: ${settings.downloadPreference}", Toast.LENGTH_SHORT).show()
-                        }
-                    )
-
-                    HorizontalDivider(color = MaterialTheme.aranyaColors.divider)
-
-                    // Item 4: Storage management
-                    SettingsNavigationItem(
-                        icon = AranyaIcons.StorageDrive,
-                        title = "Storage management",
-                        subtitle = "View downloaded packs (${settings.storageUsedMb} MB)",
-                        onClick = { showStorageDialog = true }
-                    )
-
-                    HorizontalDivider(color = MaterialTheme.aranyaColors.divider)
-
-                    // Item 5: Location permissions
-                    SettingsNavigationItem(
-                        icon = AranyaIcons.LocationOn,
-                        title = "Location permissions",
-                        subtitle = if (settings.locationPermissionEnabled) "On · Precise GPS" else "Off · Learn how it is used",
-                        onClick = {
-                            settingsRepository.toggleLocationPermission(!settings.locationPermissionEnabled)
-                            val status = if (!settings.locationPermissionEnabled) "Enabled" else "Disabled"
-                            Toast.makeText(context, "GPS Location: $status", Toast.LENGTH_SHORT).show()
-                        }
-                    )
                 }
+                Switch(
+                    checked = settings.wifiOnlyDownloads,
+                    onCheckedChange = { settingsRepository.setWifiOnly(it) },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = Color.White,
+                        checkedTrackColor = MaterialTheme.aranyaColors.brandGreen,
+                        uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+                        uncheckedBorderColor = MaterialTheme.colorScheme.outline
+                    )
+                )
             }
+            HorizontalDivider(color = MaterialTheme.aranyaColors.divider)
+
+            SettingsRowItem(
+                icon = AranyaIcons.Globe,
+                title = "Language",
+                subtitle = settings.selectedLanguage,
+                onClick = { showLanguageDialog = true }
+            )
+            HorizontalDivider(color = MaterialTheme.aranyaColors.divider)
+
+            SettingsRowItem(
+                icon = AranyaIcons.Download,
+                title = "Download preferences",
+                subtitle = settings.downloadPreference,
+                onClick = {
+                    Toast.makeText(
+                        context,
+                        "Preferences: ${settings.downloadPreference}",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            )
+            HorizontalDivider(color = MaterialTheme.aranyaColors.divider)
+
+            SettingsRowItem(
+                icon = AranyaIcons.StorageDrive,
+                title = "Storage management",
+                subtitle = "${settings.storageUsedMb} MB used on device",
+                onClick = { showStorageDialog = true }
+            )
+            HorizontalDivider(color = MaterialTheme.aranyaColors.divider)
+
+            SettingsRowItem(
+                icon = AranyaIcons.LocationOn,
+                title = "Location permissions",
+                subtitle = if (settings.locationPermissionEnabled) "On · Precise GPS" else "Off · Tap to enable",
+                onClick = {
+                    settingsRepository.toggleLocationPermission(!settings.locationPermissionEnabled)
+                    val status = if (!settings.locationPermissionEnabled) "Enabled" else "Disabled"
+                    Toast.makeText(context, "GPS Location: $status", Toast.LENGTH_SHORT).show()
+                }
+            )
+            HorizontalDivider(color = MaterialTheme.aranyaColors.divider)
 
             Spacer(modifier = Modifier.height(24.dp))
 
             // Section 3: TRUST & INFORMATION
             Text(
                 text = "TRUST & INFORMATION",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.3.sp,
-                color = MaterialTheme.aranyaColors.sage
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.aranyaColors.textMuted
             )
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(8.dp))
+            HorizontalDivider(color = MaterialTheme.aranyaColors.divider)
 
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column {
-                    SettingsNavigationItem(
-                        icon = AranyaIcons.ShieldCheck,
-                        title = "Privacy",
-                        subtitle = "On-device by default",
-                        onClick = { showPrivacyDialog = true }
-                    )
+            SettingsRowItem(
+                icon = AranyaIcons.ShieldCheck,
+                title = "Privacy",
+                subtitle = "On-device processing by default",
+                onClick = { showPrivacyDialog = true }
+            )
+            HorizontalDivider(color = MaterialTheme.aranyaColors.divider)
 
-                    HorizontalDivider(color = MaterialTheme.aranyaColors.divider)
+            SettingsRowItem(
+                icon = AranyaIcons.Info,
+                title = "About Aranya",
+                subtitle = "Prototype · v0.1",
+                onClick = { showAboutDialog = true }
+            )
+            HorizontalDivider(color = MaterialTheme.aranyaColors.divider)
 
-                    SettingsNavigationItem(
-                        icon = AranyaIcons.Info,
-                        title = "About Aranya",
-                        subtitle = "Prototype · v0.1",
-                        onClick = { showAboutDialog = true }
-                    )
+            SettingsRowItem(
+                icon = AranyaIcons.BookDoc,
+                title = "Sources & acknowledgements",
+                subtitle = "Offline guides and model credits",
+                onClick = { showCreditsDialog = true }
+            )
+            HorizontalDivider(color = MaterialTheme.aranyaColors.divider)
 
-                    HorizontalDivider(color = MaterialTheme.aranyaColors.divider)
-
-                    SettingsNavigationItem(
-                        icon = AranyaIcons.BookDoc,
-                        title = "Sources & acknowledgements",
-                        subtitle = "Content and photography credits",
-                        onClick = { showCreditsDialog = true }
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(36.dp))
+            Spacer(modifier = Modifier.height(32.dp))
         }
     }
 
-    // Dialogs
     if (showThemeDialog) {
         val themes = listOf("Light", "Dark", "System default")
         AlertDialog(
             onDismissRequest = { showThemeDialog = false },
             containerColor = MaterialTheme.colorScheme.surface,
-            titleContentColor = MaterialTheme.aranyaColors.headingGreen,
+            titleContentColor = MaterialTheme.aranyaColors.headingColor,
             textContentColor = MaterialTheme.colorScheme.onSurface,
-            title = { Text("Choose Theme", fontFamily = SerifFamily, fontWeight = FontWeight.Bold) },
+            title = {
+                Text(
+                    text = "Choose Theme",
+                    style = MaterialTheme.typography.headlineMedium
+                )
+            },
             text = {
                 Column {
                     themes.forEach { mode ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(8.dp))
                                 .clickable {
                                     settingsRepository.setThemeMode(mode)
                                     showThemeDialog = false
                                 }
-                                .padding(vertical = 6.dp),
+                                .padding(vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             RadioButton(
@@ -408,14 +315,18 @@ fun SettingsScreen(
                                 )
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text(mode, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
+                            Text(
+                                text = mode,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
                         }
                     }
                 }
             },
             confirmButton = {
                 TextButton(onClick = { showThemeDialog = false }) {
-                    Text("Close", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    Text("Close", color = MaterialTheme.colorScheme.primary)
                 }
             }
         )
@@ -426,21 +337,26 @@ fun SettingsScreen(
         AlertDialog(
             onDismissRequest = { showLanguageDialog = false },
             containerColor = MaterialTheme.colorScheme.surface,
-            titleContentColor = MaterialTheme.aranyaColors.headingGreen,
+            titleContentColor = MaterialTheme.aranyaColors.headingColor,
             textContentColor = MaterialTheme.colorScheme.onSurface,
-            title = { Text("Select Language", fontFamily = SerifFamily, fontWeight = FontWeight.Bold) },
+            title = {
+                Text(
+                    text = "Select Language",
+                    style = MaterialTheme.typography.headlineMedium
+                )
+            },
             text = {
                 Column {
                     languages.forEach { lang ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(8.dp))
                                 .clickable {
                                     settingsRepository.setLanguage(lang.substringBefore(" "))
                                     showLanguageDialog = false
                                 }
-                                .padding(vertical = 6.dp),
+                                .padding(vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             RadioButton(
@@ -455,14 +371,18 @@ fun SettingsScreen(
                                 )
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text(lang, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
+                            Text(
+                                text = lang,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
                         }
                     }
                 }
             },
             confirmButton = {
                 TextButton(onClick = { showLanguageDialog = false }) {
-                    Text("Done", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    Text("Done", color = MaterialTheme.colorScheme.primary)
                 }
             }
         )
@@ -472,17 +392,22 @@ fun SettingsScreen(
         AlertDialog(
             onDismissRequest = { showStorageDialog = false },
             containerColor = MaterialTheme.colorScheme.surface,
-            titleContentColor = MaterialTheme.aranyaColors.headingGreen,
+            titleContentColor = MaterialTheme.aranyaColors.headingColor,
             textContentColor = MaterialTheme.colorScheme.onSurface,
-            title = { Text("Storage Management", fontFamily = SerifFamily, fontWeight = FontWeight.Bold) },
+            title = {
+                Text(
+                    text = "Storage Management",
+                    style = MaterialTheme.typography.headlineMedium
+                )
+            },
             text = {
                 Column {
-                    Text("Downloaded Packs: ${settings.storageUsedMb} MB used")
-                    Text("Free Device Space: ${settings.deviceFreeGb} GB available")
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Text("Downloaded Packs: ${settings.storageUsedMb} MB used", style = MaterialTheme.typography.bodyMedium)
+                    Text("Free Device Space: ${settings.deviceFreeGb} GB available", style = MaterialTheme.typography.bodyMedium)
+                    Spacer(modifier = Modifier.height(10.dp))
                     Text(
-                        "Packs are stored as deterministic SQLite FTS5 databases and MapLibre PMTiles archives.",
-                        fontSize = 12.sp,
+                        text = "Packs are stored as deterministic SQLite FTS5 databases and MapLibre PMTiles archives.",
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -495,7 +420,7 @@ fun SettingsScreen(
                         Toast.makeText(context, "Cache cleared", Toast.LENGTH_SHORT).show()
                     }
                 ) {
-                    Text("Clear Temporary Cache", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    Text("Clear Temporary Cache", color = MaterialTheme.colorScheme.primary)
                 }
             },
             dismissButton = {
@@ -510,19 +435,23 @@ fun SettingsScreen(
         AlertDialog(
             onDismissRequest = { showPrivacyDialog = false },
             containerColor = MaterialTheme.colorScheme.surface,
-            titleContentColor = MaterialTheme.aranyaColors.headingGreen,
+            titleContentColor = MaterialTheme.aranyaColors.headingColor,
             textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            title = { Text("Privacy by Design", fontFamily = SerifFamily, fontWeight = FontWeight.Bold) },
+            title = {
+                Text(
+                    text = "Privacy by Design",
+                    style = MaterialTheme.typography.headlineMedium
+                )
+            },
             text = {
                 Text(
-                    "Aranya requires zero user registration, tracking, or cloud telemetries. All queries in Ask Aranya and maps operate 100% locally on-device.",
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp
+                    text = "Aranya requires zero user registration, tracking, or cloud telemetry. All queries in Ask Aranya and regional guides operate locally on-device.",
+                    style = MaterialTheme.typography.bodyMedium
                 )
             },
             confirmButton = {
                 TextButton(onClick = { showPrivacyDialog = false }) {
-                    Text("Understood", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    Text("Understood", color = MaterialTheme.colorScheme.primary)
                 }
             }
         )
@@ -532,23 +461,31 @@ fun SettingsScreen(
         AlertDialog(
             onDismissRequest = { showAboutDialog = false },
             containerColor = MaterialTheme.colorScheme.surface,
-            titleContentColor = MaterialTheme.aranyaColors.headingGreen,
+            titleContentColor = MaterialTheme.aranyaColors.headingColor,
             textContentColor = MaterialTheme.colorScheme.onSurface,
-            title = { Text("About Aranya (अरण्य)", fontFamily = SerifFamily, fontWeight = FontWeight.Bold) },
+            title = {
+                Text(
+                    text = "About Aranya (अरण्य)",
+                    style = MaterialTheme.typography.headlineMedium
+                )
+            },
             text = {
                 Column {
-                    Text("An offline-first regional AI travel, mapping, and emergency safety companion built natively for Android.", fontSize = 13.sp)
+                    Text(
+                        text = "An offline-first regional AI travel, mapping, and emergency safety companion built natively for Android.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        "Architecture: Decoupled Deterministic Foundation (SQLite FTS5 + MapLibre PMTiles) with On-Device LLM Extractive Summarizer.",
-                        fontSize = 11.sp,
+                        text = "Architecture: Deterministic regional knowledge paired with an on-device LiteRT-LM language model.",
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             },
             confirmButton = {
                 TextButton(onClick = { showAboutDialog = false }) {
-                    Text("Close", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    Text("Close", color = MaterialTheme.colorScheme.primary)
                 }
             }
         )
@@ -558,19 +495,23 @@ fun SettingsScreen(
         AlertDialog(
             onDismissRequest = { showCreditsDialog = false },
             containerColor = MaterialTheme.colorScheme.surface,
-            titleContentColor = MaterialTheme.aranyaColors.headingGreen,
+            titleContentColor = MaterialTheme.aranyaColors.headingColor,
             textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            title = { Text("Sources & Credits", fontFamily = SerifFamily, fontWeight = FontWeight.Bold) },
+            title = {
+                Text(
+                    text = "Sources & Credits",
+                    style = MaterialTheme.typography.headlineMedium
+                )
+            },
             text = {
                 Column {
-                    Text("• Photography: Unsplash (Harshit Jangid, Abhishek Kirloskar, Meriç Dağlı, Spenser Sembrat)", fontSize = 12.sp)
-                    Text("• Spatial Mapping: MapLibre Native & Protomaps", fontSize = 12.sp)
-                    Text("• Local Intelligence: Qwen3-0.6B via LiteRT-LM", fontSize = 12.sp)
+                    Text("• Spatial Mapping: MapLibre Native & Protomaps", style = MaterialTheme.typography.bodySmall)
+                    Text("• Local Intelligence: Qwen3-0.6B via LiteRT-LM", style = MaterialTheme.typography.bodySmall)
                 }
             },
             confirmButton = {
                 TextButton(onClick = { showCreditsDialog = false }) {
-                    Text("Close", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    Text("Close", color = MaterialTheme.colorScheme.primary)
                 }
             }
         )
@@ -578,25 +519,7 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun SettingsIconBox(icon: ImageVector) {
-    Box(
-        modifier = Modifier
-            .size(36.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(MaterialTheme.aranyaColors.mintTint),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(18.dp)
-        )
-    }
-}
-
-@Composable
-private fun SettingsNavigationItem(
+private fun SettingsRowItem(
     icon: ImageVector,
     title: String,
     subtitle: String,
@@ -606,7 +529,7 @@ private fun SettingsNavigationItem(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
@@ -614,18 +537,23 @@ private fun SettingsNavigationItem(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.weight(1f)
         ) {
-            SettingsIconBox(icon = icon)
-            Spacer(modifier = Modifier.width(12.dp))
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(19.dp)
+            )
+            Spacer(modifier = Modifier.width(14.dp))
             Column {
                 Text(
                     text = title,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.aranyaColors.headingGreen
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.aranyaColors.headingColor
                 )
                 Text(
                     text = subtitle,
-                    fontSize = 11.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }

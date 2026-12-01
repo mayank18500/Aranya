@@ -2,7 +2,6 @@ package com.example.aranya.ui.components
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -20,7 +19,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -29,25 +30,27 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.aranya.data.model.CapabilityStatus
 import com.example.aranya.data.model.TravelPack
-import com.example.aranya.ui.theme.SerifFamily
 import com.example.aranya.ui.theme.aranyaColors
 
 /**
- * Standard brand top bar with Aranya leaf logo, title, and optional settings gear or back button.
+ * Minimal editorial top bar with Aranya mark, optional subtle offline status text, and clean actions.
  */
 @Composable
 fun AranyaTopBar(
     title: String? = null,
-    subtitle: String? = null,
+    offlineStatusText: String? = null,
+    onOfflineStatusClick: (() -> Unit)? = null,
     showBackButton: Boolean = false,
     onBackClick: () -> Unit = {},
     showSettingsButton: Boolean = true,
@@ -58,111 +61,111 @@ fun AranyaTopBar(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 12.dp),
+            .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 6.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (showBackButton) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surface)
-                    .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
-                    .clickable(onClick = onBackClick),
-                contentAlignment = Alignment.Center
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f)
             ) {
-                Icon(
-                    imageVector = AranyaIcons.ArrowBack,
-                    contentDescription = "Back",
-                    tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(18.dp)
-                )
+                IconButton(onClick = onBackClick) {
+                    Icon(
+                        imageVector = AranyaIcons.ArrowBack,
+                        contentDescription = "Back",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                if (title != null) {
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.aranyaColors.headingColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         } else {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                // Circular leaf badge
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(start = 8.dp)
+            ) {
                 Box(
                     modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
+                        .size(28.dp)
+                        .clip(RoundedCornerShape(8.dp))
                         .background(MaterialTheme.aranyaColors.brandGreen),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = AranyaIcons.Leaf,
-                        contentDescription = "Aranya Logo",
+                        contentDescription = "Aranya",
                         tint = Color.White,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(16.dp)
                     )
                 }
                 Spacer(modifier = Modifier.width(10.dp))
-                Column {
-                    Text(
-                        text = "Aranya",
-                        fontFamily = SerifFamily,
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.aranyaColors.headingGreen
-                    )
-                    if (subtitle != null) {
-                        Text(
-                            text = subtitle,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            letterSpacing = 1.2.sp
-                        )
-                    }
-                }
+                Text(
+                    text = title ?: "Aranya",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.aranyaColors.headingColor
+                )
             }
-        }
-
-        if (title != null && showBackButton) {
-            Text(
-                text = title,
-                fontFamily = SerifFamily,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.aranyaColors.headingGreen,
-                modifier = Modifier
-                    .weight(1f, fill = false)
-                    .padding(horizontal = 12.dp)
-            )
         }
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(2.dp)
         ) {
+            if (offlineStatusText != null && !showBackButton) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .then(
+                            if (onOfflineStatusClick != null) {
+                                Modifier.clickable(onClick = onOfflineStatusClick)
+                            } else {
+                                Modifier
+                            }
+                        )
+                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.aranyaColors.success)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = offlineStatusText,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
             extraActions()
             if (showSettingsButton) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surface)
-                        .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
-                        .clickable(onClick = onSettingsClick),
-                    contentAlignment = Alignment.Center
-                ) {
+                IconButton(onClick = onSettingsClick) {
                     Icon(
                         imageVector = AranyaIcons.SettingsGear,
                         contentDescription = "Settings",
-                        tint = MaterialTheme.colorScheme.onSurface,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(20.dp)
                     )
                 }
-            } else {
-                Spacer(modifier = Modifier.size(40.dp))
             }
         }
     }
 }
 
 /**
- * Bottom navigation bar with 4 tabs: Home, Explore, Assistant, Safety.
- * Styled with active pill background matching Figma.
+ * Calm, flat bottom navigation bar with a subtle top hairline divider and clear labels.
  */
 @Composable
 fun AranyaBottomBar(
@@ -172,43 +175,43 @@ fun AranyaBottomBar(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 8.dp,
-        shadowElevation = 16.dp,
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+        color = MaterialTheme.colorScheme.surface
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.SpaceAround,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            BottomNavItem(
-                icon = AranyaIcons.Home,
-                label = "Home",
-                isSelected = currentTab == 0,
-                onClick = { onTabSelected(0) }
-            )
-            BottomNavItem(
-                icon = AranyaIcons.Compass,
-                label = "Explore",
-                isSelected = currentTab == 1,
-                onClick = { onTabSelected(1) }
-            )
-            BottomNavItem(
-                icon = AranyaIcons.Sparkle,
-                label = "Assistant",
-                isSelected = currentTab == 2,
-                onClick = { onTabSelected(2) }
-            )
-            BottomNavItem(
-                icon = AranyaIcons.ShieldCheck,
-                label = "Safety",
-                isSelected = currentTab == 3,
-                onClick = { onTabSelected(3) }
-            )
+        Column(modifier = Modifier.fillMaxWidth()) {
+            HorizontalDivider(color = MaterialTheme.aranyaColors.divider, thickness = 1.dp)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceAround,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                BottomNavItem(
+                    icon = AranyaIcons.Home,
+                    label = "Home",
+                    isSelected = currentTab == 0,
+                    onClick = { onTabSelected(0) }
+                )
+                BottomNavItem(
+                    icon = AranyaIcons.Compass,
+                    label = "Explore",
+                    isSelected = currentTab == 1,
+                    onClick = { onTabSelected(1) }
+                )
+                BottomNavItem(
+                    icon = AranyaIcons.Sparkle,
+                    label = "Assistant",
+                    isSelected = currentTab == 2,
+                    onClick = { onTabSelected(2) }
+                )
+                BottomNavItem(
+                    icon = AranyaIcons.ShieldCheck,
+                    label = "Safety",
+                    isSelected = currentTab == 3,
+                    onClick = { onTabSelected(3) }
+                )
+            }
         }
     }
 }
@@ -221,19 +224,21 @@ private fun BottomNavItem(
     onClick: () -> Unit
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val backgroundColor = if (isSelected) MaterialTheme.aranyaColors.mintTint else Color.Transparent
-    val contentColor = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.aranyaColors.textMuted
+    val contentColor = if (isSelected) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        MaterialTheme.aranyaColors.textMuted
+    }
 
     Column(
         modifier = Modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(backgroundColor)
+            .clip(RoundedCornerShape(10.dp))
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = onClick
             )
-            .padding(horizontal = 18.dp, vertical = 6.dp),
+            .padding(horizontal = 16.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
@@ -241,81 +246,21 @@ private fun BottomNavItem(
             imageVector = icon,
             contentDescription = label,
             tint = contentColor,
-            modifier = Modifier.size(22.dp)
+            modifier = Modifier.size(21.dp)
         )
-        Spacer(modifier = Modifier.height(2.dp))
+        Spacer(modifier = Modifier.height(3.dp))
         Text(
             text = label,
-            fontSize = 11.sp,
-            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
             color = contentColor
         )
     }
 }
 
 /**
- * Offline readiness summary pill card on Home screen.
- */
-@Composable
-fun OfflineReadinessCard(
-    isReady: Boolean = false,
-    readyCount: String = "6 of 7 essentials ready",
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick),
-        color = MaterialTheme.aranyaColors.mintTintLight,
-        shape = RoundedCornerShape(16.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.aranyaColors.mintTint)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = AranyaIcons.ShieldCheck,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(modifier = Modifier.width(10.dp))
-                Text(
-                    text = "Offline readiness",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.aranyaColors.headingGreen
-                )
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = if (isReady) "Fully ready" else readyCount,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                Icon(
-                    imageVector = AranyaIcons.ArrowForward,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(14.dp)
-                )
-            }
-        }
-    }
-}
-
-/**
- * Beautiful scenic illustration canvas simulating mountain & nature photography
- * to accurately replicate the Figma cards without external network image dependencies.
+ * Painterly, atmospheric landscape illustration canvas using soft bezier ridges,
+ * warm horizon light, and misty valley layers.
  */
 @Composable
 fun ScenicBackgroundCanvas(
@@ -323,229 +268,302 @@ fun ScenicBackgroundCanvas(
     modifier: Modifier = Modifier
 ) {
     Canvas(modifier = modifier.fillMaxSize()) {
-        val width = size.width
-        val height = size.height
+        val w = size.width
+        val h = size.height
 
-        val (skyTop, skyBottom, mountainColor1, mountainColor2, forestColor) = when (packId) {
+        val palette = when (packId) {
             "western_ghats" -> listOf(
-                Color(0xFF5D7A88),
-                Color(0xFF9AB2BE),
-                Color(0xFF2D4D3D),
-                Color(0xFF1E392B),
-                Color(0xFF13271D)
+                Color(0xFF47645C),
+                Color(0xFF8AA399),
+                Color(0xFFD6DFD3),
+                Color(0xFF2D4D3F),
+                Color(0xFF1E372D),
+                Color(0xFF12231C)
             )
             "rajasthan" -> listOf(
-                Color(0xFFC7955B),
-                Color(0xFFDEB47F),
-                Color(0xFFB0783D),
-                Color(0xFF8C5824),
-                Color(0xFF6B3E13)
+                Color(0xFFB37E4B),
+                Color(0xFFD6A874),
+                Color(0xFFF0D4AA),
+                Color(0xFFA86F38),
+                Color(0xFF835022),
+                Color(0xFF563214)
             )
             "andaman" -> listOf(
-                Color(0xFF286477),
-                Color(0xFF5CA3B3),
-                Color(0xFF1F5866),
-                Color(0xFF163E47),
-                Color(0xFF0F2C33)
+                Color(0xFF275B68),
+                Color(0xFF56909C),
+                Color(0xFFBDD5D4),
+                Color(0xFF1F4E59),
+                Color(0xFF163A43),
+                Color(0xFF0E252B)
             )
-            else -> listOf( // Himalayas (foggy alpine mist)
-                Color(0xFF6F7D84),
-                Color(0xFFA1ACB2),
-                Color(0xFF384950),
-                Color(0xFF253338),
-                Color(0xFF192428)
+            else -> listOf( // Himalayas — misty alpine ridges
+                Color(0xFF4F6660),
+                Color(0xFF899E96),
+                Color(0xFFDAD5C4),
+                Color(0xFF334942),
+                Color(0xFF21332D),
+                Color(0xFF13211C)
             )
         }
 
-        // Sky gradient
+        val skyTop = palette[0]
+        val skyMid = palette[1]
+        val sunGlow = palette[2]
+        val ridgeFar = palette[3]
+        val ridgeMid = palette[4]
+        val foreground = palette[5]
+
+        // Soft sky gradient
         drawRect(
             brush = Brush.verticalGradient(
-                colors = listOf(skyTop, skyBottom),
+                colors = listOf(skyTop, skyMid, sunGlow.copy(alpha = 0.72f)),
                 startY = 0f,
-                endY = height * 0.7f
+                endY = h * 0.68f
             )
         )
 
-        // Distant mountains
-        val path1 = Path().apply {
-            moveTo(0f, height * 0.55f)
-            lineTo(width * 0.25f, height * 0.38f)
-            lineTo(width * 0.55f, height * 0.48f)
-            lineTo(width * 0.85f, height * 0.32f)
-            lineTo(width, height * 0.45f)
-            lineTo(width, height)
-            lineTo(0f, height)
+        // Subtle warm horizon sun / atmospheric glow
+        val sunCenter = Offset(
+            x = when (packId) {
+                "rajasthan" -> w * 0.72f
+                "andaman" -> w * 0.28f
+                else -> w * 0.66f
+            },
+            y = h * 0.34f
+        )
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(sunGlow.copy(alpha = 0.55f), Color.Transparent),
+                center = sunCenter,
+                radius = w * 0.42f
+            ),
+            radius = w * 0.42f,
+            center = sunCenter
+        )
+
+        // Distant soft mountain ridge
+        val farPath = Path().apply {
+            moveTo(0f, h * 0.52f)
+            cubicTo(w * 0.18f, h * 0.40f, w * 0.34f, h * 0.36f, w * 0.50f, h * 0.45f)
+            cubicTo(w * 0.66f, h * 0.53f, w * 0.82f, h * 0.31f, w, h * 0.42f)
+            lineTo(w, h)
+            lineTo(0f, h)
             close()
         }
-        drawPath(path1, mountainColor1)
+        drawPath(farPath, ridgeFar.copy(alpha = 0.78f))
 
-        // Midground ridgeline
-        val path2 = Path().apply {
-            moveTo(0f, height * 0.65f)
-            lineTo(width * 0.35f, height * 0.50f)
-            lineTo(width * 0.7f, height * 0.60f)
-            lineTo(width, height * 0.52f)
-            lineTo(width, height)
-            lineTo(0f, height)
-            close()
-        }
-        drawPath(path2, mountainColor2)
-
-        // Foreground pine forest tree silhouettes
-        val path3 = Path().apply {
-            moveTo(0f, height * 0.82f)
-            var curX = 0f
-            while (curX < width) {
-                val step = width * 0.05f
-                val treeHeight = height * (0.15f + ((curX.toInt() % 7) * 0.015f))
-                lineTo(curX + step * 0.5f, height - treeHeight)
-                lineTo(curX + step, height * 0.85f)
-                curX += step
-            }
-            lineTo(width, height)
-            lineTo(0f, height)
-            close()
-        }
-        drawPath(path3, forestColor)
-
-        // Dramatic atmospheric dark scrim overlay for text readability
+        // Subtle valley mist band
         drawRect(
             brush = Brush.verticalGradient(
                 colors = listOf(
-                    Color.Black.copy(alpha = 0.25f),
                     Color.Transparent,
-                    Color.Black.copy(alpha = 0.80f)
+                    sunGlow.copy(alpha = 0.20f),
+                    Color.Transparent
+                ),
+                startY = h * 0.44f,
+                endY = h * 0.64f
+            )
+        )
+
+        // Midground rolling ridge / dunes
+        val midPath = Path().apply {
+            moveTo(0f, h * 0.62f)
+            cubicTo(w * 0.26f, h * 0.50f, w * 0.48f, h * 0.66f, w * 0.72f, h * 0.54f)
+            cubicTo(w * 0.86f, h * 0.48f, w * 0.94f, h * 0.56f, w, h * 0.52f)
+            lineTo(w, h)
+            lineTo(0f, h)
+            close()
+        }
+        drawPath(midPath, ridgeMid)
+
+        // Foreground organic contour
+        val fgPath = Path().apply {
+            moveTo(0f, h * 0.76f)
+            cubicTo(w * 0.30f, h * 0.68f, w * 0.62f, h * 0.82f, w, h * 0.71f)
+            lineTo(w, h)
+            lineTo(0f, h)
+            close()
+        }
+        drawPath(fgPath, foreground)
+
+        // Bottom-weighted calm scrim for crisp white typography
+        drawRect(
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    Color.Black.copy(alpha = 0.14f),
+                    Color.Transparent,
+                    Color.Black.copy(alpha = 0.72f)
                 ),
                 startY = 0f,
-                endY = height
+                endY = h
             )
         )
     }
 }
 
 /**
- * Regional Travel Pack card for Explore and Home screens.
+ * Image-led destination card used in Explore with concise metadata and bookmark toggle.
  */
 @Composable
 fun TravelPackCard(
     pack: TravelPack,
     onClick: () -> Unit,
+    onToggleSave: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    Surface(
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .height(230.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(20.dp),
-        shadowElevation = 6.dp
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(196.dp)
+                .clip(RoundedCornerShape(16.dp))
+        ) {
             ScenicBackgroundCanvas(packId = pack.id)
 
-            // Top right badge
-            Box(
+            // Top row: subtle status on left, bookmark icon on right
+            Row(
                 modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(14.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color.Black.copy(alpha = 0.45f))
-                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                    .fillMaxWidth()
+                    .padding(12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = pack.tag,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color.White
-                )
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(Color.Black.copy(alpha = 0.36f))
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = if (pack.isDownloaded) "Available offline" else "${pack.totalSelectedSizeMb} MB",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White.copy(alpha = 0.94f)
+                    )
+                }
+
+                if (onToggleSave != null) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(Color.Black.copy(alpha = 0.34f))
+                            .clickable(onClick = onToggleSave),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = if (pack.isSaved) AranyaIcons.BookmarkFilled else AranyaIcons.Bookmark,
+                            contentDescription = if (pack.isSaved) "Remove from saved" else "Save journey",
+                            tint = Color.White,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
             }
 
-            // Bottom text content
+            // Bottom overlay: region & destination title
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
-                    .padding(18.dp)
+                    .padding(16.dp)
             ) {
                 Text(
                     text = pack.countryRegion.uppercase(),
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.2.sp,
+                    style = MaterialTheme.typography.labelSmall,
+                    letterSpacing = 1.sp,
                     color = Color.White.copy(alpha = 0.85f)
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = pack.name,
-                    fontFamily = SerifFamily,
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.headlineLarge,
                     color = Color.White
                 )
-                Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = pack.subtitle,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
+                    style = MaterialTheme.typography.bodySmall,
                     color = Color.White.copy(alpha = 0.9f)
                 )
             }
+        }
+
+        // Concise editorial metadata directly underneath image (no extra card wrapper)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "${pack.climate}  ·  Best ${pack.bestSeason}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "Open guide →",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary
+            )
         }
     }
 }
 
 /**
- * Section Header with title and optional action link (e.g. "View all ->").
+ * Clean editorial section header with optional inline action.
  */
 @Composable
 fun SectionHeader(
-    tag: String,
+    tag: String? = null,
     title: String,
     actionText: String? = null,
     onActionClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    Column(modifier = modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.Bottom
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            if (tag != null) {
                 Text(
                     text = tag.uppercase(),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.3.sp,
-                    color = MaterialTheme.aranyaColors.sage
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.aranyaColors.textMuted
                 )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = title,
-                    fontFamily = SerifFamily,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.aranyaColors.headingGreen
-                )
+                Spacer(modifier = Modifier.height(3.dp))
             }
-            if (actionText != null) {
-                Text(
-                    text = actionText,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable(onClick = onActionClick)
-                        .padding(4.dp)
-                )
-            }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.aranyaColors.headingColor
+            )
+        }
+        if (actionText != null) {
+            Text(
+                text = actionText,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .clickable(onClick = onActionClick)
+                    .padding(horizontal = 6.dp, vertical = 4.dp)
+            )
         }
     }
 }
 
 /**
- * Capability Row item on the Offline Readiness screen.
+ * Clean capability row used in Offline Regions (hairline-divided, no nested card clutter).
  */
 @Composable
 fun CapabilityRow(
@@ -554,90 +572,54 @@ fun CapabilityRow(
     statusLabel: String,
     modifier: Modifier = Modifier
 ) {
-    val pillBg = when (status) {
-        CapabilityStatus.READY -> MaterialTheme.aranyaColors.mintTint
-        CapabilityStatus.PARTIALLY_AVAILABLE -> MaterialTheme.aranyaColors.warningBg
-        CapabilityStatus.NEEDS_DOWNLOAD -> MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
-    }
     val statusColor = when (status) {
-        CapabilityStatus.READY -> MaterialTheme.colorScheme.primary
+        CapabilityStatus.READY -> MaterialTheme.aranyaColors.success
         CapabilityStatus.PARTIALLY_AVAILABLE -> MaterialTheme.aranyaColors.warning
         CapabilityStatus.NEEDS_DOWNLOAD -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
-    Surface(
+    Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp)),
-        color = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(14.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            .padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            modifier = Modifier.weight(1f)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                // Leading icon based on status
-                Box(
-                    modifier = Modifier
-                        .size(28.dp)
-                        .clip(CircleShape)
-                        .background(pillBg),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = when (status) {
-                            CapabilityStatus.READY -> AranyaIcons.Check
-                            CapabilityStatus.PARTIALLY_AVAILABLE -> AranyaIcons.Info
-                            CapabilityStatus.NEEDS_DOWNLOAD -> AranyaIcons.Download
-                        },
-                        contentDescription = null,
-                        tint = statusColor,
-                        modifier = Modifier.size(15.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.width(12.dp))
-                Text(
-                    text = title,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
+            Icon(
+                imageVector = when (status) {
+                    CapabilityStatus.READY -> AranyaIcons.Check
+                    CapabilityStatus.PARTIALLY_AVAILABLE -> AranyaIcons.Info
+                    CapabilityStatus.NEEDS_DOWNLOAD -> AranyaIcons.Download
+                },
+                contentDescription = null,
+                tint = statusColor,
+                modifier = Modifier.size(17.dp)
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
 
-            // Trailing status pill
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(pillBg)
-                    .padding(horizontal = 10.dp, vertical = 4.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(6.dp)
-                            .clip(CircleShape)
-                            .background(
-                                when (status) {
-                                    CapabilityStatus.READY -> MaterialTheme.aranyaColors.success
-                                    CapabilityStatus.PARTIALLY_AVAILABLE -> MaterialTheme.aranyaColors.warning
-                                    CapabilityStatus.NEEDS_DOWNLOAD -> MaterialTheme.aranyaColors.textMuted
-                                }
-                            )
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = statusLabel,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = statusColor
-                    )
-                }
-            }
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(statusColor)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = statusLabel,
+                style = MaterialTheme.typography.labelSmall,
+                color = statusColor
+            )
         }
     }
 }

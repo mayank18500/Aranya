@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -65,9 +66,14 @@ fun AranyaApp(
     var currentTab by remember { mutableIntStateOf(0) }
     val screenStack = remember { mutableStateListOf<Screen>(Screen.Main(0)) }
 
+    // Cross-screen contextual state
+    var exploreCategory by remember { mutableStateOf("All") }
+    var exploreSearchQuery by remember { mutableStateOf("") }
+    var assistantRegion by remember { mutableStateOf("Himalayas") }
+    var assistantPendingPrompt by remember { mutableStateOf<String?>(null) }
+
     val currentScreen = screenStack.lastOrNull() ?: Screen.Main(currentTab)
 
-    // Handle back button press
     BackHandler(enabled = screenStack.size > 1 || currentTab != 0) {
         if (screenStack.size > 1) {
             screenStack.removeAt(screenStack.size - 1)
@@ -149,14 +155,19 @@ fun AranyaApp(
                                 onNavigateToPackDetail = { packId ->
                                     screenStack.add(Screen.PackDetail(packId))
                                 },
-                                onNavigateToExplore = {
+                                onNavigateToExplore = { category, query ->
+                                    exploreCategory = category
+                                    exploreSearchQuery = query
                                     currentTab = 1
                                 },
-                                onNavigateToAssistant = {
+                                onNavigateToAssistant = { region, prompt ->
+                                    if (region != null) {
+                                        assistantRegion = region
+                                    }
+                                    if (prompt != null) {
+                                        assistantPendingPrompt = prompt
+                                    }
                                     currentTab = 2
-                                },
-                                onNavigateToSafety = {
-                                    currentTab = 3
                                 },
                                 onNavigateToSettings = {
                                     screenStack.add(Screen.Settings)
@@ -164,8 +175,15 @@ fun AranyaApp(
                             )
                             1 -> ExploreScreen(
                                 packRepository = packRepository,
+                                selectedCategory = exploreCategory,
+                                onCategoryChange = { exploreCategory = it },
+                                searchQuery = exploreSearchQuery,
+                                onSearchQueryChange = { exploreSearchQuery = it },
                                 onNavigateToPackDetail = { packId ->
                                     screenStack.add(Screen.PackDetail(packId))
+                                },
+                                onNavigateToReadiness = {
+                                    screenStack.add(Screen.OfflineReadiness)
                                 },
                                 onNavigateToSettings = {
                                     screenStack.add(Screen.Settings)
@@ -173,6 +191,9 @@ fun AranyaApp(
                             )
                             2 -> AssistantScreen(
                                 assistantRepository = assistantRepository,
+                                initialRegion = assistantRegion,
+                                pendingPrompt = assistantPendingPrompt,
+                                onConsumePendingPrompt = { assistantPendingPrompt = null },
                                 onNavigateToSettings = {
                                     screenStack.add(Screen.Settings)
                                 }
@@ -180,6 +201,10 @@ fun AranyaApp(
                             3 -> SafetyScreen(
                                 safetyRepository = safetyRepository,
                                 settingsRepository = settingsRepository,
+                                packRepository = packRepository,
+                                onNavigateToReadiness = {
+                                    screenStack.add(Screen.OfflineReadiness)
+                                },
                                 onNavigateToSettings = {
                                     screenStack.add(Screen.Settings)
                                 }
@@ -192,6 +217,13 @@ fun AranyaApp(
                             packRepository = packRepository,
                             onBackClick = {
                                 if (screenStack.size > 1) screenStack.removeAt(screenStack.size - 1)
+                            },
+                            onAskAssistant = { regionName ->
+                                assistantRegion = regionName
+                                while (screenStack.size > 1) {
+                                    screenStack.removeAt(screenStack.size - 1)
+                                }
+                                currentTab = 2
                             }
                         )
                     }
@@ -200,6 +232,9 @@ fun AranyaApp(
                             packRepository = packRepository,
                             onBackClick = {
                                 if (screenStack.size > 1) screenStack.removeAt(screenStack.size - 1)
+                            },
+                            onOpenPackDetail = { packId ->
+                                screenStack.add(Screen.PackDetail(packId))
                             }
                         )
                     }

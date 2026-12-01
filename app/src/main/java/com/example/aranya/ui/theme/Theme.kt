@@ -18,11 +18,12 @@ import androidx.core.view.WindowCompat
 @Immutable
 data class AranyaExtendedColors(
     val brandGreen: Color,
-    val headingGreen: Color,
+    val headingColor: Color,
     val safetyHeroBg: Color,
     val sage: Color,
-    val mintTint: Color,
-    val mintTintLight: Color,
+    val earthBrown: Color,
+    val sandTint: Color,
+    val sandTintSoft: Color,
     val divider: Color,
     val textMuted: Color,
     val success: Color,
@@ -36,13 +37,14 @@ data class AranyaExtendedColors(
 
 private val LightExtendedColors = AranyaExtendedColors(
     brandGreen = AranyaForestGreen,
-    headingGreen = AranyaForestGreenDark,
-    safetyHeroBg = AranyaForestGreenDark,
-    sage = AranyaSage,
-    mintTint = AranyaMintTint,
-    mintTintLight = AranyaMintTintLight,
-    divider = AranyaDivider,
-    textMuted = AranyaTextMuted,
+    headingColor = AranyaCharcoal,
+    safetyHeroBg = AranyaForestGreen,
+    sage = AranyaPrimarySage,
+    earthBrown = AranyaEarthBrown,
+    sandTint = AranyaSandBeige,
+    sandTintSoft = AranyaSandBeigeSoft,
+    divider = AranyaHairline,
+    textMuted = AranyaEarthBrown,
     success = AranyaSuccess,
     successBg = AranyaSuccessBg,
     warning = AranyaWarning,
@@ -54,11 +56,12 @@ private val LightExtendedColors = AranyaExtendedColors(
 
 private val DarkExtendedColors = AranyaExtendedColors(
     brandGreen = AranyaDarkBrandFill,
-    headingGreen = AranyaDarkTextPrimary,
+    headingColor = AranyaDarkTextPrimary,
     safetyHeroBg = AranyaDarkSafetyHero,
     sage = AranyaDarkSage,
-    mintTint = AranyaDarkPrimaryContainer,
-    mintTintLight = AranyaDarkSurfaceElevated,
+    earthBrown = AranyaDarkEarth,
+    sandTint = AranyaDarkSurfaceElevated,
+    sandTintSoft = AranyaDarkSurface,
     divider = AranyaDarkDivider,
     textMuted = AranyaDarkTextMuted,
     success = AranyaDarkSuccess,
@@ -79,20 +82,20 @@ val MaterialTheme.aranyaColors: AranyaExtendedColors
 
 private val LightColorScheme = lightColorScheme(
     primary = AranyaForestGreen,
-    onPrimary = AranyaTextInverse,
-    primaryContainer = AranyaMintTint,
-    onPrimaryContainer = AranyaForestGreenDark,
-    secondary = AranyaSage,
-    onSecondary = AranyaTextInverse,
-    background = AranyaBackground,
-    onBackground = AranyaTextPrimary,
-    surface = AranyaSurface,
-    onSurface = AranyaTextPrimary,
-    surfaceVariant = AranyaMintTintLight,
-    onSurfaceVariant = AranyaTextSecondary,
-    outline = AranyaCardBorder,
+    onPrimary = AranyaWhite,
+    primaryContainer = AranyaSandBeige,
+    onPrimaryContainer = AranyaForestGreen,
+    secondary = AranyaPrimarySage,
+    onSecondary = AranyaWhite,
+    background = AranyaWarmIvory,
+    onBackground = AranyaCharcoal,
+    surface = AranyaWarmPaper,
+    onSurface = AranyaCharcoal,
+    surfaceVariant = AranyaSandBeigeSoft,
+    onSurfaceVariant = AranyaCharcoalMuted,
+    outline = AranyaHairline,
     error = AranyaDanger,
-    onError = AranyaTextInverse
+    onError = AranyaWhite
 )
 
 private val DarkColorScheme = darkColorScheme(
@@ -108,9 +111,9 @@ private val DarkColorScheme = darkColorScheme(
     onSurface = AranyaDarkTextPrimary,
     surfaceVariant = AranyaDarkSurfaceElevated,
     onSurfaceVariant = AranyaDarkTextSecondary,
-    outline = AranyaDarkCardBorder,
+    outline = AranyaDarkBorder,
     error = AranyaDarkDanger,
-    onError = Color(0xFF2B0B0E)
+    onError = Color(0xFF2A1414)
 )
 
 @Composable

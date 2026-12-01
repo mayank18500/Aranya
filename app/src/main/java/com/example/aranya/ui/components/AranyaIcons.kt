@@ -683,4 +683,51 @@ object AranyaIcons {
             lineTo(18f, 18f)
         }
     }.build()
+
+    val Bookmark: ImageVector = ImageVector.Builder(
+        name = "Bookmark",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f
+    ).apply {
+        path(
+            fill = null,
+            stroke = SolidColor(Color.Black),
+            strokeLineWidth = 1.8f,
+            strokeLineCap = StrokeCap.Round,
+            strokeLineJoin = StrokeJoin.Round
+        ) {
+            moveTo(19f, 21f)
+            lineTo(12f, 16f)
+            lineTo(5f, 21f)
+            verticalLineTo(5f)
+            curveTo(5f, 3.9f, 5.9f, 3f, 7f, 3f)
+            horizontalLineTo(17f)
+            curveTo(18.1f, 3f, 19f, 3.9f, 19f, 5f)
+            close()
+        }
+    }.build()
+
+    val BookmarkFilled: ImageVector = ImageVector.Builder(
+        name = "BookmarkFilled",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f
+    ).apply {
+        path(
+            fill = SolidColor(Color.Black),
+            stroke = null
+        ) {
+            moveTo(19f, 21f)
+            lineTo(12f, 16f)
+            lineTo(5f, 21f)
+            verticalLineTo(5f)
+            curveTo(5f, 3.9f, 5.9f, 3f, 7f, 3f)
+            horizontalLineTo(17f)
+            curveTo(18.1f, 3f, 19f, 3.9f, 19f, 5f)
+            close()
+        }
+    }.build()
 }

@@ -14,10 +14,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -32,17 +32,117 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.example.aranya.data.model.ChecklistItem
 import com.example.aranya.data.model.EmergencyContact
+import com.example.aranya.data.model.NearbyPlace
 import com.example.aranya.data.model.SafetyTopic
 import com.example.aranya.data.model.UsefulPhrase
-import com.example.aranya.ui.theme.SerifFamily
 import com.example.aranya.ui.theme.aranyaColors
 
 /**
- * Emergency Information Dialog displaying verified emergency responders, SOS protocols, and local rescue.
+ * Curated offline nearby places dialog grounded in the active travel pack.
+ */
+@Composable
+fun NearbyPlacesDialog(
+    regionName: String,
+    places: List<NearbyPlace>,
+    onAskAboutPlace: (NearbyPlace) -> Unit,
+    onDismiss: () -> Unit
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 24.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(20.dp)
+            ) {
+                Text(
+                    text = "NEARBY · ${regionName.uppercase()}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.aranyaColors.textMuted
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Places & waypoints",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.aranyaColors.headingColor
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+
+                LazyColumn(
+                    modifier = Modifier.weight(1f, fill = false)
+                ) {
+                    items(places, key = { it.id }) { place ->
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 10.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = place.name,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.aranyaColors.headingColor,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    text = place.category,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = place.distanceNote,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.aranyaColors.textMuted
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = place.detail,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "Ask Aranya about this place →",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .clickable { onAskAboutPlace(place) }
+                                    .padding(vertical = 2.dp)
+                            )
+                        }
+                        HorizontalDivider(color = MaterialTheme.aranyaColors.divider)
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                    TextButton(onClick = onDismiss) {
+                        Text("Close", color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Emergency Information Dialog displaying verified responders and offline protocols.
  */
 @Composable
 fun EmergencyDialog(
@@ -51,9 +151,8 @@ fun EmergencyDialog(
 ) {
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            shape = RoundedCornerShape(24.dp),
+            shape = RoundedCornerShape(18.dp),
             color = MaterialTheme.colorScheme.surface,
-            shadowElevation = 12.dp,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(vertical = 24.dp)
@@ -69,8 +168,8 @@ fun EmergencyDialog(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
+                            .size(34.dp)
+                            .clip(RoundedCornerShape(8.dp))
                             .background(MaterialTheme.aranyaColors.warningBg),
                         contentAlignment = Alignment.Center
                     ) {
@@ -78,95 +177,86 @@ fun EmergencyDialog(
                             imageVector = AranyaIcons.Warning,
                             contentDescription = null,
                             tint = MaterialTheme.aranyaColors.warning,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                     Spacer(modifier = Modifier.width(12.dp))
                     Column {
                         Text(
                             text = "Emergency Information",
-                            fontFamily = SerifFamily,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.aranyaColors.headingGreen
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = MaterialTheme.aranyaColors.headingColor
                         )
                         Text(
-                            text = "Verified contacts & offline guidance",
-                            fontSize = 12.sp,
+                            text = "Verified responders & offline guidance",
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(14.dp))
 
                 LazyColumn(
-                    modifier = Modifier.weight(1f, fill = false),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    modifier = Modifier.weight(1f, fill = false)
                 ) {
                     items(contacts) { contact ->
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = MaterialTheme.colorScheme.surface,
-                            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                            modifier = Modifier.fillMaxWidth()
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 10.dp)
                         ) {
-                            Column(modifier = Modifier.padding(14.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = contact.title,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.aranyaColors.headingColor,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(MaterialTheme.aranyaColors.brandGreen)
+                                        .padding(horizontal = 8.dp, vertical = 4.dp)
                                 ) {
                                     Text(
-                                        text = contact.title,
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.aranyaColors.headingGreen,
-                                        modifier = Modifier.weight(1f)
+                                        text = contact.number,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = Color.White
                                     )
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(MaterialTheme.aranyaColors.brandGreen)
-                                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                                    ) {
-                                        Text(
-                                            text = contact.number,
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color.White
-                                        )
-                                    }
                                 }
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = contact.description,
-                                    fontSize = 12.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text(
-                                    text = "• ${contact.instructions}",
-                                    fontSize = 11.sp,
-                                    color = MaterialTheme.aranyaColors.textMuted
-                                )
                             }
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = contact.description,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = contact.instructions,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.aranyaColors.textMuted
+                            )
                         }
+                        HorizontalDivider(color = MaterialTheme.aranyaColors.divider)
                     }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
                 Box(
                     modifier = Modifier.fillMaxWidth(),
                     contentAlignment = Alignment.CenterEnd
                 ) {
                     TextButton(onClick = onDismiss) {
-                        Text(
-                            text = "Close",
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold
-                        )
+                        Text("Close", color = MaterialTheme.colorScheme.primary)
                     }
                 }
             }
@@ -185,9 +275,8 @@ fun ChecklistDialog(
 ) {
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            shape = RoundedCornerShape(24.dp),
+            shape = RoundedCornerShape(18.dp),
             color = MaterialTheme.colorScheme.surface,
-            shadowElevation = 12.dp,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(vertical = 24.dp)
@@ -199,30 +288,28 @@ fun ChecklistDialog(
             ) {
                 Text(
                     text = "Before You Go",
-                    fontFamily = SerifFamily,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.aranyaColors.headingGreen
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.aranyaColors.headingColor
                 )
                 Text(
                     text = "Practical trip preparation checklist",
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
                 LazyColumn(
                     modifier = Modifier.weight(1f, fill = false),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     items(items) { item ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(8.dp))
                                 .clickable { onToggle(item.id) }
-                                .padding(vertical = 4.dp),
+                                .padding(vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Checkbox(
@@ -238,8 +325,7 @@ fun ChecklistDialog(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = item.title,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold,
+                                    style = MaterialTheme.typography.titleSmall,
                                     color = if (item.isCompleted) {
                                         MaterialTheme.aranyaColors.textMuted
                                     } else {
@@ -248,7 +334,7 @@ fun ChecklistDialog(
                                 )
                                 Text(
                                     text = item.detail,
-                                    fontSize = 11.sp,
+                                    style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
@@ -256,18 +342,14 @@ fun ChecklistDialog(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
                 Box(
                     modifier = Modifier.fillMaxWidth(),
                     contentAlignment = Alignment.CenterEnd
                 ) {
                     TextButton(onClick = onDismiss) {
-                        Text(
-                            text = "Done",
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold
-                        )
+                        Text("Done", color = MaterialTheme.colorScheme.primary)
                     }
                 }
             }
@@ -285,9 +367,8 @@ fun SafetyTopicDialog(
 ) {
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            shape = RoundedCornerShape(24.dp),
+            shape = RoundedCornerShape(18.dp),
             color = MaterialTheme.colorScheme.surface,
-            shadowElevation = 12.dp,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(vertical = 24.dp)
@@ -299,14 +380,12 @@ fun SafetyTopicDialog(
             ) {
                 Text(
                     text = topic.title,
-                    fontFamily = SerifFamily,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.aranyaColors.headingGreen
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.aranyaColors.headingColor
                 )
                 Text(
                     text = topic.subtitle,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
@@ -314,11 +393,13 @@ fun SafetyTopicDialog(
 
                 Text(
                     text = topic.summary,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface
                 )
 
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(12.dp))
+                HorizontalDivider(color = MaterialTheme.aranyaColors.divider)
+                Spacer(modifier = Modifier.height(12.dp))
 
                 LazyColumn(
                     modifier = Modifier.weight(1f, fill = false),
@@ -327,32 +408,27 @@ fun SafetyTopicDialog(
                     items(topic.guidelines) { guide ->
                         Row(modifier = Modifier.fillMaxWidth()) {
                             Text(
-                                text = "• ",
-                                fontWeight = FontWeight.Bold,
+                                text = "•  ",
+                                style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.primary
                             )
                             Text(
                                 text = guide,
-                                fontSize = 12.sp,
-                                lineHeight = 17.sp,
+                                style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
                 Box(
                     modifier = Modifier.fillMaxWidth(),
                     contentAlignment = Alignment.CenterEnd
                 ) {
                     TextButton(onClick = onDismiss) {
-                        Text(
-                            text = "Close",
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold
-                        )
+                        Text("Close", color = MaterialTheme.colorScheme.primary)
                     }
                 }
             }
@@ -370,9 +446,8 @@ fun PhrasesDialog(
 ) {
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            shape = RoundedCornerShape(24.dp),
+            shape = RoundedCornerShape(18.dp),
             color = MaterialTheme.colorScheme.surface,
-            shadowElevation = 12.dp,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(vertical = 24.dp)
@@ -384,66 +459,57 @@ fun PhrasesDialog(
             ) {
                 Text(
                     text = "Useful Phrases",
-                    fontFamily = SerifFamily,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.aranyaColors.headingGreen
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.aranyaColors.headingColor
                 )
                 Text(
                     text = "Emergency communication and navigation phrases",
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
                 LazyColumn(
-                    modifier = Modifier.weight(1f, fill = false),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    modifier = Modifier.weight(1f, fill = false)
                 ) {
                     items(phrases) { phrase ->
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.aranyaColors.mintTintLight,
-                            modifier = Modifier.fillMaxWidth()
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 10.dp)
                         ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                Text(
-                                    text = phrase.original,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.aranyaColors.headingGreen
-                                )
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = phrase.script,
-                                    fontSize = 14.sp,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = "\"${phrase.pronunciation}\"",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
+                            Text(
+                                text = phrase.original,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.aranyaColors.headingColor
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = phrase.script,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = "\"${phrase.pronunciation}\"",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
                         }
+                        HorizontalDivider(color = MaterialTheme.aranyaColors.divider)
                     }
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
                 Box(
                     modifier = Modifier.fillMaxWidth(),
                     contentAlignment = Alignment.CenterEnd
                 ) {
                     TextButton(onClick = onDismiss) {
-                        Text(
-                            text = "Done",
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold
-                        )
+                        Text("Done", color = MaterialTheme.colorScheme.primary)
                     }
                 }
             }
@@ -452,7 +518,7 @@ fun PhrasesDialog(
 }
 
 /**
- * Filter dialog for Explore screen to filter by region or status.
+ * Filter dialog for Explore screen.
  */
 @Composable
 fun FilterDialog(
@@ -460,22 +526,19 @@ fun FilterDialog(
     onCategorySelected: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val categories = listOf("All", "Mountains", "Forests", "Cities", "Coastal", "Culture")
+    val categories = listOf("All", "Saved", "Mountains", "Forests", "Coastal", "Culture")
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            shape = RoundedCornerShape(24.dp),
+            shape = RoundedCornerShape(18.dp),
             color = MaterialTheme.colorScheme.surface,
-            shadowElevation = 12.dp,
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(20.dp)) {
                 Text(
-                    text = "Filter Packs",
-                    fontFamily = SerifFamily,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.aranyaColors.headingGreen
+                    text = "Filter destinations",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.aranyaColors.headingColor
                 )
                 Spacer(modifier = Modifier.height(12.dp))
 
@@ -483,7 +546,7 @@ fun FilterDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(8.dp))
                             .clickable { onCategorySelected(cat) }
                             .padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -499,21 +562,16 @@ fun FilterDialog(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = cat,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium,
+                            style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(12.dp))
                 Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
                     TextButton(onClick = onDismiss) {
-                        Text(
-                            "Apply",
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold
-                        )
+                        Text("Close", color = MaterialTheme.colorScheme.primary)
                     }
                 }
             }

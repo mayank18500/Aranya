@@ -1,9 +1,7 @@
 package com.example.aranya.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,7 +26,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -55,7 +56,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.aranya.data.model.ChatMessage
 import com.example.aranya.data.model.MessageSender
 import com.example.aranya.data.repository.AssistantModelStatus
@@ -63,7 +63,6 @@ import com.example.aranya.data.repository.AssistantRepository
 import com.example.aranya.data.repository.ModelStatusType
 import com.example.aranya.ui.components.AranyaIcons
 import com.example.aranya.ui.components.AranyaTopBar
-import com.example.aranya.ui.theme.SerifFamily
 import com.example.aranya.ui.theme.aranyaColors
 import kotlinx.coroutines.launch
 
@@ -78,7 +77,10 @@ private val AVAILABLE_REGIONS = listOf(
 fun AssistantScreen(
     assistantRepository: AssistantRepository,
     onNavigateToSettings: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    initialRegion: String = "Himalayas",
+    pendingPrompt: String? = null,
+    onConsumePendingPrompt: () -> Unit = {}
 ) {
     val coroutineScope = rememberCoroutineScope()
     val conversation by assistantRepository.conversation.collectAsState()
@@ -87,8 +89,28 @@ fun AssistantScreen(
     val listState = rememberLazyListState()
 
     var inputMessage by remember { mutableStateOf("") }
-    var selectedRegion by remember { mutableStateOf(AVAILABLE_REGIONS.first()) }
+    var selectedRegion by remember { mutableStateOf(initialRegion) }
     var showRegionMenu by remember { mutableStateOf(false) }
+
+    LaunchedEffect(initialRegion) {
+        if (initialRegion in AVAILABLE_REGIONS) {
+            selectedRegion = initialRegion
+        }
+    }
+
+    LaunchedEffect(pendingPrompt) {
+        val prompt = pendingPrompt?.trim()
+        if (!prompt.isNullOrEmpty()) {
+            val targetRegion = if (initialRegion in AVAILABLE_REGIONS) initialRegion else selectedRegion
+            selectedRegion = targetRegion
+            onConsumePendingPrompt()
+            if (!isProcessing) {
+                assistantRepository.sendUserMessage(prompt, targetRegion)
+            } else {
+                inputMessage = prompt
+            }
+        }
+    }
 
     val suggestedPrompts = remember(selectedRegion) {
         assistantRepository.getSuggestedPrompts(selectedRegion)
@@ -96,7 +118,6 @@ fun AssistantScreen(
 
     val lastMessageTextLength = conversation.lastOrNull()?.text?.length ?: 0
 
-    // Animate on new messages; snap smoothly while tokens stream if user is near bottom
     LaunchedEffect(conversation.size) {
         if (conversation.isNotEmpty()) {
             listState.animateScrollToItem(conversation.lastIndex)
@@ -121,76 +142,64 @@ fun AssistantScreen(
     }
 
     Column(modifier = modifier.fillMaxSize()) {
-        // Unified Top Brand Header
+        // Minimal Top Bar
         AranyaTopBar(
-            subtitle = "ASK ARANYA · OFFLINE ASSISTANT",
+            title = "Assistant",
+            offlineStatusText = modelStatus.label,
             showBackButton = false,
             showSettingsButton = true,
             onSettingsClick = onNavigateToSettings,
             extraActions = {
                 if (conversation.isNotEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surface)
-                            .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
-                            .clickable { assistantRepository.clearChat() },
-                        contentAlignment = Alignment.Center
-                    ) {
+                    IconButton(onClick = { assistantRepository.clearChat() }) {
                         Icon(
                             imageVector = AranyaIcons.Refresh,
                             contentDescription = "New conversation",
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(18.dp)
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(19.dp)
                         )
                     }
                 }
             }
         )
 
-        // Region Selector & Live Model Status Pills Row
+        // Quiet Region Selector & Model Indicator Strip
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 4.dp),
+                .padding(horizontal = 20.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                Row(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(MaterialTheme.aranyaColors.sandTintSoft)
                         .clickable { showRegionMenu = true }
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = AranyaIcons.LocationOn,
-                            contentDescription = "Selected region",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = selectedRegion,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.aranyaColors.headingGreen
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Icon(
-                            imageVector = AranyaIcons.ChevronDown,
-                            contentDescription = "Change region",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(14.dp)
-                        )
-                    }
+                    Icon(
+                        imageVector = AranyaIcons.LocationOn,
+                        contentDescription = "Selected region",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = selectedRegion,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.aranyaColors.headingColor
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Icon(
+                        imageVector = AranyaIcons.ChevronDown,
+                        contentDescription = "Change region",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(14.dp)
+                    )
                 }
 
                 DropdownMenu(
@@ -203,8 +212,8 @@ fun AssistantScreen(
                             text = {
                                 Text(
                                     text = region,
-                                    fontSize = 13.sp,
-                                    fontWeight = if (region == selectedRegion) FontWeight.Bold else FontWeight.Normal,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = if (region == selectedRegion) FontWeight.SemiBold else FontWeight.Normal,
                                     color = if (region == selectedRegion) {
                                         MaterialTheme.colorScheme.primary
                                     } else {
@@ -221,12 +230,12 @@ fun AssistantScreen(
                 }
             }
 
-            ModelStatusPill(status = modelStatus)
+            InlineModelStatus(status = modelStatus)
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        HorizontalDivider(color = MaterialTheme.aranyaColors.divider)
 
-        // Center Content Area: Either Initial Suggestions or Conversation
+        // Conversation Canvas or Quiet Empty State
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -235,131 +244,98 @@ fun AssistantScreen(
             if (conversation.isEmpty()) {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 22.dp)
                 ) {
                     item {
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        Box(
-                            modifier = Modifier
-                                .size(56.dp)
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(MaterialTheme.aranyaColors.brandGreen),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = AranyaIcons.Sparkle,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(28.dp)
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(16.dp))
-
                         Text(
-                            text = "OFFLINE KNOWLEDGE · ${selectedRegion.uppercase()}",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.3.sp,
-                            color = MaterialTheme.aranyaColors.sage
+                            text = "OFFLINE COMPANION · ${selectedRegion.uppercase()}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.aranyaColors.textMuted
                         )
-
                         Spacer(modifier = Modifier.height(6.dp))
-
                         Text(
-                            text = "What can I help you\nprepare for?",
-                            fontFamily = SerifFamily,
-                            fontSize = 28.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.aranyaColors.headingGreen,
-                            lineHeight = 34.sp
+                            text = "Ask anything about your journey.",
+                            style = MaterialTheme.typography.displayMedium,
+                            color = MaterialTheme.aranyaColors.headingColor
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "Grounded in your downloaded regional guides and processed locally on-device. Live weather and road closures aren't available offline.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
 
-                        Spacer(modifier = Modifier.height(10.dp))
+                        Spacer(modifier = Modifier.height(26.dp))
 
                         Text(
-                            text = "Answers run locally on your device. Live weather, road closures, and real-time conditions aren't available offline.",
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            lineHeight = 17.sp,
-                            modifier = Modifier.padding(horizontal = 12.dp)
+                            text = "SUGGESTED PROMPTS",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.aranyaColors.textMuted
                         )
-
-                        Spacer(modifier = Modifier.height(24.dp))
+                        Spacer(modifier = Modifier.height(8.dp))
+                        HorizontalDivider(color = MaterialTheme.aranyaColors.divider)
                     }
 
-                    items(suggestedPrompts, key = { it }) { prompt ->
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.surface,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    itemsIndexed(suggestedPrompts, key = { _, p -> p }) { _, prompt ->
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 5.dp)
-                                .clip(RoundedCornerShape(16.dp))
                                 .clickable(enabled = !isProcessing) {
                                     submitMessage(prompt)
                                 }
+                                .padding(vertical = 14.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = prompt,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Icon(
-                                    imageVector = AranyaIcons.ArrowForward,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
+                            Text(
+                                text = prompt,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Icon(
+                                imageVector = AranyaIcons.ArrowForward,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(16.dp)
+                            )
                         }
+                        HorizontalDivider(color = MaterialTheme.aranyaColors.divider)
                     }
                 }
             } else {
                 LazyColumn(
                     state = listState,
-                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
+                    verticalArrangement = Arrangement.spacedBy(20.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
                     items(conversation, key = { it.id }) { msg ->
                         val isLastAssistant =
                             msg.sender == MessageSender.ASSISTANT &&
                                 msg.id == conversation.lastOrNull()?.id
-                        ChatBubbleItem(
+                        JournalMessageItem(
                             message = msg,
                             isStreaming = isProcessing && isLastAssistant
                         )
                     }
 
-                    // Show spinner when processing in fallback/mock mode (before assistant message exists)
                     if (isProcessing && conversation.lastOrNull()?.sender == MessageSender.USER) {
                         item(key = "loading_indicator") {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(8.dp)
+                                modifier = Modifier.padding(vertical = 4.dp)
                             ) {
                                 CircularProgressIndicator(
-                                    modifier = Modifier.size(16.dp),
+                                    modifier = Modifier.size(14.dp),
                                     color = MaterialTheme.colorScheme.primary,
                                     strokeWidth = 2.dp
                                 )
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Text(
-                                    text = "Generating offline response...",
-                                    fontSize = 12.sp,
+                                    text = "Reading local field guide...",
+                                    style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
@@ -369,81 +345,81 @@ fun AssistantScreen(
             }
         }
 
-        // Bottom Message Input Bar
+        // Calm Bottom Input Bar
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            color = MaterialTheme.colorScheme.surface,
-            shadowElevation = 8.dp,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            color = MaterialTheme.colorScheme.surface
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.Bottom
-            ) {
-                OutlinedTextField(
-                    value = inputMessage,
-                    onValueChange = { inputMessage = it },
-                    placeholder = {
-                        Text(
-                            text = if (isProcessing) "Generating response..." else "Ask about your trip...",
-                            fontSize = 14.sp,
-                            color = MaterialTheme.aranyaColors.textMuted
-                        )
-                    },
-                    shape = RoundedCornerShape(24.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = MaterialTheme.aranyaColors.mintTintLight,
-                        unfocusedContainerColor = MaterialTheme.aranyaColors.mintTintLight,
-                        focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = Color.Transparent,
-                        focusedTextColor = MaterialTheme.colorScheme.onSurface,
-                        unfocusedTextColor = MaterialTheme.colorScheme.onSurface
-                    ),
-                    minLines = 1,
-                    maxLines = 4,
-                    keyboardOptions = KeyboardOptions(
-                        capitalization = KeyboardCapitalization.Sentences,
-                        imeAction = ImeAction.Send
-                    ),
-                    keyboardActions = KeyboardActions(
-                        onSend = { submitMessage(inputMessage) }
-                    ),
-                    modifier = Modifier.weight(1f)
-                )
-
-                Spacer(modifier = Modifier.width(10.dp))
-
-                // Action Button: Stop when generating, Send when idle
-                val canSend = inputMessage.isNotBlank() && !isProcessing
-                Box(
+            Column(modifier = Modifier.fillMaxWidth()) {
+                HorizontalDivider(color = MaterialTheme.aranyaColors.divider)
+                Row(
                     modifier = Modifier
-                        .padding(bottom = 4.dp)
-                        .size(44.dp)
-                        .clip(CircleShape)
-                        .background(
-                            when {
-                                isProcessing -> MaterialTheme.aranyaColors.safetyHeroBg
-                                canSend -> MaterialTheme.aranyaColors.brandGreen
-                                else -> MaterialTheme.aranyaColors.mintTint
-                            }
-                        )
-                        .clickable(enabled = isProcessing || canSend) {
-                            if (isProcessing) {
-                                assistantRepository.stopGeneration()
-                            } else {
-                                submitMessage(inputMessage)
-                            }
-                        },
-                    contentAlignment = Alignment.Center
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.Bottom
                 ) {
-                    Icon(
-                        imageVector = if (isProcessing) AranyaIcons.Stop else AranyaIcons.Send,
-                        contentDescription = if (isProcessing) "Stop generation" else "Send message",
-                        tint = if (isProcessing || canSend) Color.White else MaterialTheme.aranyaColors.sage,
-                        modifier = Modifier.size(18.dp)
+                    OutlinedTextField(
+                        value = inputMessage,
+                        onValueChange = { inputMessage = it },
+                        placeholder = {
+                            Text(
+                                text = if (isProcessing) "Generating response..." else "Ask about $selectedRegion...",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.aranyaColors.textMuted
+                            )
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = MaterialTheme.aranyaColors.sandTintSoft,
+                            unfocusedContainerColor = MaterialTheme.aranyaColors.sandTintSoft,
+                            focusedBorderColor = MaterialTheme.colorScheme.primary,
+                            unfocusedBorderColor = Color.Transparent,
+                            focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                            unfocusedTextColor = MaterialTheme.colorScheme.onSurface
+                        ),
+                        minLines = 1,
+                        maxLines = 4,
+                        keyboardOptions = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.Sentences,
+                            imeAction = ImeAction.Send
+                        ),
+                        keyboardActions = KeyboardActions(
+                            onSend = { submitMessage(inputMessage) }
+                        ),
+                        modifier = Modifier.weight(1f)
                     )
+
+                    Spacer(modifier = Modifier.width(10.dp))
+
+                    val canSend = inputMessage.isNotBlank() && !isProcessing
+                    Box(
+                        modifier = Modifier
+                            .padding(bottom = 3.dp)
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(
+                                when {
+                                    isProcessing -> MaterialTheme.aranyaColors.safetyHeroBg
+                                    canSend -> MaterialTheme.aranyaColors.brandGreen
+                                    else -> MaterialTheme.aranyaColors.sandTint
+                                }
+                            )
+                            .clickable(enabled = isProcessing || canSend) {
+                                if (isProcessing) {
+                                    assistantRepository.stopGeneration()
+                                } else {
+                                    submitMessage(inputMessage)
+                                }
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = if (isProcessing) AranyaIcons.Stop else AranyaIcons.Send,
+                            contentDescription = if (isProcessing) "Stop generation" else "Send message",
+                            tint = if (isProcessing || canSend) Color.White else MaterialTheme.aranyaColors.textMuted,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
         }
@@ -451,61 +427,45 @@ fun AssistantScreen(
 }
 
 @Composable
-private fun ModelStatusPill(status: AssistantModelStatus) {
-    val (bgColor, dotColor, textColor) = when (status.type) {
-        ModelStatusType.READY -> Triple(
-            MaterialTheme.aranyaColors.mintTint,
-            MaterialTheme.aranyaColors.success,
-            MaterialTheme.colorScheme.primary
-        )
-        ModelStatusType.INITIALIZING -> Triple(
-            MaterialTheme.aranyaColors.warningBg,
-            MaterialTheme.aranyaColors.warning,
-            MaterialTheme.aranyaColors.warning
-        )
-        ModelStatusType.FALLBACK -> Triple(
-            MaterialTheme.aranyaColors.mintTintLight,
-            MaterialTheme.aranyaColors.sage,
-            MaterialTheme.colorScheme.onSurfaceVariant
-        )
+private fun InlineModelStatus(status: AssistantModelStatus) {
+    val dotColor = when (status.type) {
+        ModelStatusType.READY -> MaterialTheme.aranyaColors.success
+        ModelStatusType.INITIALIZING -> MaterialTheme.aranyaColors.warning
+        ModelStatusType.FALLBACK -> MaterialTheme.aranyaColors.sage
     }
 
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(bgColor)
-            .padding(horizontal = 10.dp, vertical = 6.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (status.type == ModelStatusType.INITIALIZING) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(8.dp),
-                    color = dotColor,
-                    strokeWidth = 1.5.dp
-                )
-            } else {
-                Box(
-                    modifier = Modifier
-                        .size(6.dp)
-                        .clip(CircleShape)
-                        .background(dotColor)
-                )
-            }
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = status.label,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = textColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (status.type == ModelStatusType.INITIALIZING) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(9.dp),
+                color = dotColor,
+                strokeWidth = 1.5.dp
+            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(dotColor)
             )
         }
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(
+            text = when (status.type) {
+                ModelStatusType.READY -> "On-device ready"
+                ModelStatusType.INITIALIZING -> "Preparing model"
+                ModelStatusType.FALLBACK -> "Offline guide"
+            },
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
 @Composable
-private fun ChatBubbleItem(
+private fun JournalMessageItem(
     message: ChatMessage,
     isStreaming: Boolean
 ) {
@@ -516,142 +476,144 @@ private fun ChatBubbleItem(
     }
     var showThinking by remember(message.id) { mutableStateOf(false) }
 
-    val boldColor = MaterialTheme.aranyaColors.headingGreen
-    val codeBgColor = MaterialTheme.aranyaColors.mintTint
-    val codeTextColor = MaterialTheme.aranyaColors.headingGreen
+    val boldColor = MaterialTheme.aranyaColors.headingColor
+    val codeBgColor = MaterialTheme.aranyaColors.sandTint
+    val codeTextColor = MaterialTheme.aranyaColors.headingColor
 
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = if (isUser) Alignment.End else Alignment.Start
-    ) {
-        Surface(
-            shape = RoundedCornerShape(
-                topStart = 18.dp,
-                topEnd = 18.dp,
-                bottomStart = if (isUser) 18.dp else 4.dp,
-                bottomEnd = if (isUser) 4.dp else 18.dp
-            ),
-            color = if (isUser) MaterialTheme.aranyaColors.brandGreen else MaterialTheme.colorScheme.surface,
-            border = if (isUser) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-            shadowElevation = 2.dp,
-            modifier = Modifier.fillMaxWidth(if (isUser) 0.82f else 0.94f)
+    if (isUser) {
+        // Subtle right-aligned user note in Sand Beige tint
+        Box(
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.CenterEnd
         ) {
-            Column(modifier = Modifier.padding(14.dp)) {
-                if (!isUser && parsed.thinkingText.isNotBlank()) {
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.aranyaColors.mintTintLight,
-                        border = BorderStroke(1.dp, MaterialTheme.aranyaColors.mintTint),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = if (parsed.answerText.isNotEmpty()) 10.dp else 0.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable { showThinking = !showThinking }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(0.84f)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(MaterialTheme.aranyaColors.sandTint)
+                    .padding(horizontal = 14.dp, vertical = 11.dp)
+            ) {
+                Text(
+                    text = message.text,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+        }
+    } else {
+        // Editorial unboxed assistant response directly on canvas
+        Column(modifier = Modifier.fillMaxWidth()) {
+            if (parsed.thinkingText.isNotBlank()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = if (parsed.answerText.isNotEmpty()) 10.dp else 0.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(MaterialTheme.aranyaColors.sandTintSoft)
+                        .clickable { showThinking = !showThinking }
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    if (isStreaming && parsed.isStillThinking) {
-                                        CircularProgressIndicator(
-                                            modifier = Modifier.size(11.dp),
-                                            color = MaterialTheme.colorScheme.primary,
-                                            strokeWidth = 1.6.dp
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                    }
-                                    Text(
-                                        text = if (isStreaming && parsed.isStillThinking) {
-                                            "Thinking..."
-                                        } else if (showThinking) {
-                                            "Hide reasoning"
-                                        } else {
-                                            "Show reasoning"
-                                        },
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.aranyaColors.sage
-                                    )
-                                }
-                                Icon(
-                                    imageVector = AranyaIcons.ChevronDown,
-                                    contentDescription = if (showThinking) "Collapse reasoning" else "Expand reasoning",
-                                    tint = MaterialTheme.aranyaColors.sage,
-                                    modifier = Modifier.size(14.dp)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (isStreaming && parsed.isStillThinking) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(11.dp),
+                                    color = MaterialTheme.colorScheme.primary,
+                                    strokeWidth = 1.6.dp
                                 )
+                                Spacer(modifier = Modifier.width(6.dp))
                             }
-
-                            AnimatedVisibility(visible = showThinking) {
-                                Text(
-                                    text = parsed.thinkingText,
-                                    fontSize = 11.sp,
-                                    lineHeight = 16.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(top = 6.dp)
-                                )
-                            }
+                            Text(
+                                text = if (isStreaming && parsed.isStillThinking) {
+                                    "Reasoning..."
+                                } else if (showThinking) {
+                                    "Hide reasoning"
+                                } else {
+                                    "Show reasoning"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.aranyaColors.textMuted
+                            )
                         }
+                        Icon(
+                            imageVector = AranyaIcons.ChevronDown,
+                            contentDescription = if (showThinking) "Collapse reasoning" else "Expand reasoning",
+                            tint = MaterialTheme.aranyaColors.textMuted,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+
+                    AnimatedVisibility(visible = showThinking) {
+                        Text(
+                            text = parsed.thinkingText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 6.dp)
+                        )
                     }
                 }
+            }
 
-                if (!isUser && isStreaming && parsed.answerText.isEmpty() && parsed.thinkingText.isBlank()) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(14.dp),
-                            color = MaterialTheme.colorScheme.primary,
-                            strokeWidth = 2.dp
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Thinking...",
-                            fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                } else if (parsed.answerText.isNotEmpty()) {
-                    val formattedText = remember(parsed.answerText, isUser, boldColor, codeBgColor, codeTextColor) {
-                        if (isUser) AnnotatedString(parsed.answerText)
-                        else formatMarkdownText(
-                            input = parsed.answerText,
-                            boldColor = boldColor,
-                            codeBgColor = codeBgColor,
-                            codeTextColor = codeTextColor
-                        )
-                    }
+            if (isStreaming && parsed.answerText.isEmpty() && parsed.thinkingText.isBlank()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(14.dp),
+                        color = MaterialTheme.colorScheme.primary,
+                        strokeWidth = 2.dp
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = formattedText,
-                        fontSize = 14.sp,
-                        lineHeight = 20.sp,
-                        color = if (isUser) Color.White else MaterialTheme.colorScheme.onSurface
+                        text = "Thinking...",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+            } else if (parsed.answerText.isNotEmpty()) {
+                val formattedText = remember(parsed.answerText, boldColor, codeBgColor, codeTextColor) {
+                    formatMarkdownText(
+                        input = parsed.answerText,
+                        boldColor = boldColor,
+                        codeBgColor = codeBgColor,
+                        codeTextColor = codeTextColor
+                    )
+                }
+                Text(
+                    text = formattedText,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
 
-                // Grounding / Citation badge
-                if (message.citations.isNotEmpty() && (!isStreaming || parsed.answerText.isNotEmpty())) {
-                    Spacer(modifier = Modifier.height(10.dp))
-                    message.citations.forEach { citation ->
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = MaterialTheme.aranyaColors.mintTintLight,
-                            border = BorderStroke(1.dp, MaterialTheme.aranyaColors.mintTint),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(modifier = Modifier.padding(8.dp)) {
-                                Text(
-                                    text = "Grounding: ${citation.section}",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                                Text(
-                                    text = citation.snippet,
-                                    fontSize = 10.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
+            if (message.citations.isNotEmpty() && (!isStreaming || parsed.answerText.isNotEmpty())) {
+                Spacer(modifier = Modifier.height(10.dp))
+                message.citations.forEach { citation ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 2.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(2.dp)
+                                .height(32.dp)
+                                .background(MaterialTheme.colorScheme.primary)
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column {
+                            Text(
+                                text = "Source · ${citation.section}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = citation.snippet,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 }
@@ -721,7 +683,7 @@ private fun formatMarkdownText(
                     val end = normalizedLines.indexOf("**", i + 2)
                     if (end != -1) {
                         val content = normalizedLines.substring(i + 2, end)
-                        pushStyle(SpanStyle(fontWeight = FontWeight.Bold, color = boldColor))
+                        pushStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = boldColor))
                         append(content)
                         pop()
                         i = end + 2

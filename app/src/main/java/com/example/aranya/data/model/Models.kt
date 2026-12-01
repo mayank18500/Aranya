@@ -1,5 +1,13 @@
 package com.example.aranya.data.model
 
+data class NearbyPlace(
+    val id: String,
+    val name: String,
+    val category: String,
+    val detail: String,
+    val distanceNote: String
+)
+
 data class TravelPack(
     val id: String,
     val name: String,
@@ -11,9 +19,14 @@ data class TravelPack(
     val languages: String = "English • Hindi",
     val sampleReviewed: String = "18 Apr 2025",
     val storageNeeded: String = "332 MB free",
+    val climate: String = "Alpine · Cool & crisp",
+    val terrain: String = "High ridges & valleys",
+    val bestSeason: String = "Apr – Jun, Sep – Nov",
     val isDownloaded: Boolean = false,
+    val isSaved: Boolean = false,
     val isSamplePack: Boolean = false,
-    val modules: List<PackModule> = emptyList()
+    val modules: List<PackModule> = emptyList(),
+    val nearbyPlaces: List<NearbyPlace> = emptyList()
 ) {
     val totalSelectedSizeMb: Int
         get() = modules.filter { it.isSelected }.sumOf { it.sizeMb }

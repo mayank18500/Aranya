@@ -1,9 +1,11 @@
 package com.example.aranya.data.repository
 
 import com.example.aranya.data.model.CapabilityStatus
+import com.example.aranya.data.model.NearbyPlace
 import com.example.aranya.data.model.OfflineCapability
 import com.example.aranya.data.model.PackModule
 import com.example.aranya.data.model.TravelPack
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -15,8 +17,10 @@ import kotlinx.coroutines.flow.update
  */
 interface TravelPackRepository {
     val travelPacks: StateFlow<List<TravelPack>>
+    val downloadProgress: StateFlow<Map<String, Float>>
     fun getPackById(id: String): TravelPack?
     fun toggleModule(packId: String, moduleId: String)
+    fun toggleSavePack(packId: String)
     suspend fun downloadPack(packId: String)
     suspend fun removePack(packId: String)
     fun getCapabilities(packId: String): List<OfflineCapability>
@@ -29,7 +33,7 @@ class MockTravelPackRepository : TravelPackRepository {
         PackModule(
             id = "mod_maps",
             title = "Maps & navigation",
-            description = "Offline map resources and trail context",
+            description = "Offline topographic maps and trail context",
             sizeMb = 184,
             isCore = false,
             isSelected = true
@@ -37,7 +41,7 @@ class MockTravelPackRepository : TravelPackRepository {
         PackModule(
             id = "mod_knowledge",
             title = "Local knowledge",
-            description = "Landmarks, places and regional context",
+            description = "Landmarks, valleys, and regional context",
             sizeMb = 48,
             isCore = false,
             isSelected = true
@@ -45,7 +49,7 @@ class MockTravelPackRepository : TravelPackRepository {
         PackModule(
             id = "mod_language",
             title = "Language & culture",
-            description = "Common phrases, etiquette and guidance",
+            description = "Common phrases, etiquette, and guidance",
             sizeMb = 26,
             isCore = false,
             isSelected = true
@@ -61,7 +65,7 @@ class MockTravelPackRepository : TravelPackRepository {
         PackModule(
             id = "mod_nature",
             title = "Nature guide",
-            description = "Terrain, wildlife and environment",
+            description = "Terrain, wildlife, and local ecology",
             sizeMb = 32,
             isCore = false,
             isSelected = true
@@ -72,73 +76,163 @@ class MockTravelPackRepository : TravelPackRepository {
         TravelPack(
             id = "himalayas",
             name = "Himalayas",
-            subtitle = "Mountain trails",
+            subtitle = "High passes & cedar valleys",
             countryRegion = "Northern India • Nepal",
             tag = "Sample pack",
             category = "Mountains",
-            description = "A practical field pack for mountain travel, with regional context that stays useful beyond the signal.",
+            description = "A practical field guide for mountain travel, with regional context and terrain awareness that stays useful beyond cellular signal.",
             languages = "English • Hindi",
             sampleReviewed = "18 Apr 2025",
             storageNeeded = "332 MB free",
+            climate = "Alpine · Cool & crisp",
+            terrain = "High passes & cedar ridges",
+            bestSeason = "Apr – Jun, Sep – Nov",
             isDownloaded = true,
+            isSaved = true,
             isSamplePack = true,
-            modules = defaultModules
+            modules = defaultModules,
+            nearbyPlaces = listOf(
+                NearbyPlace(
+                    id = "np_h1",
+                    name = "Deoban Cedar Ridge",
+                    category = "Trailhead",
+                    detail = "Shaded old-growth deodar forest trail with panoramic snowline views.",
+                    distanceNote = "2,850 m · 4.2 km trail"
+                ),
+                NearbyPlace(
+                    id = "np_h2",
+                    name = "Chandrashila Summit Route",
+                    category = "Highland",
+                    detail = "Steep alpine ascent above Tungnath; clear morning visibility before 11:00.",
+                    distanceNote = "4,000 m · Steep scree"
+                ),
+                NearbyPlace(
+                    id = "np_h3",
+                    name = "Sari Village Base Shelter",
+                    category = "Shelter & Water",
+                    detail = "Reliable spring water source, homestays, and ranger check-in post.",
+                    distanceNote = "2,010 m · Trailhead"
+                )
+            )
         ),
         TravelPack(
             id = "western_ghats",
             name = "Western Ghats",
-            subtitle = "Forest escapes",
+            subtitle = "Shola forests & misty escarpments",
             countryRegion = "India",
             tag = "Not downloaded",
             category = "Forests",
-            description = "Dense rainforest reserves, biodiversity corridors, monsoon ridge trails, and remote shola grass safety maps.",
+            description = "Dense rainforest reserves, biodiversity corridors, monsoon ridge trails, and remote shola grassland safety guides.",
             languages = "English • Marathi • Kannada",
             sampleReviewed = "12 Apr 2025",
             storageNeeded = "285 MB free",
+            climate = "Tropical · Misty & humid",
+            terrain = "Rainforest & basalt plateaus",
+            bestSeason = "Oct – Mar",
             isDownloaded = false,
+            isSaved = false,
             isSamplePack = false,
             modules = defaultModules.map {
                 if (it.id == "mod_maps") it.copy(sizeMb = 160) else it
-            }
+            },
+            nearbyPlaces = listOf(
+                NearbyPlace(
+                    id = "np_w1",
+                    name = "Agumbe Rainforest Canopy",
+                    category = "Reserve",
+                    detail = "Evergreen wet forest corridor; carry leech socks after rainfall.",
+                    distanceNote = "650 m · Boardwalk & trail"
+                ),
+                NearbyPlace(
+                    id = "np_w2",
+                    name = "Kudremukh Shola Valley",
+                    category = "Grassland Ridge",
+                    detail = "Rolling montane grasslands interspersed with stream-fed forest pockets.",
+                    distanceNote = "1,890 m · 9 km loop"
+                )
+            )
         ),
         TravelPack(
             id = "rajasthan",
             name = "Thar Desert",
-            subtitle = "Historic trails",
+            subtitle = "Sandstone forts & dune trails",
             countryRegion = "India",
             tag = "Not downloaded",
             category = "Culture",
-            description = "Arid navigation, oasis water point checkpoints, sand terrain navigation, and village dialect guides.",
+            description = "Arid navigation, oasis water point checkpoints, dune orientation, and local village dialect guides.",
             languages = "English • Hindi • Marwari",
             sampleReviewed = "02 Mar 2025",
             storageNeeded = "210 MB free",
+            climate = "Arid · Warm days, cool nights",
+            terrain = "Shifting dunes & scrubland",
+            bestSeason = "Nov – Feb",
             isDownloaded = false,
+            isSaved = false,
             isSamplePack = false,
             modules = defaultModules.map {
                 if (it.id == "mod_maps") it.copy(sizeMb = 120) else it
-            }
+            },
+            nearbyPlaces = listOf(
+                NearbyPlace(
+                    id = "np_r1",
+                    name = "Desert National Park Sanctuary",
+                    category = "Wildlife",
+                    detail = "Protected arid grassland habitat; early morning sighting hours.",
+                    distanceNote = "240 m · Guided track"
+                ),
+                NearbyPlace(
+                    id = "np_r2",
+                    name = "Khuri Dune Perimeter",
+                    category = "Dune Trail",
+                    detail = "Quiet wind-carved dunes south of Jaisalmer with minimal light pollution.",
+                    distanceNote = "230 m · Sunset ridge"
+                )
+            )
         ),
         TravelPack(
             id = "andaman",
             name = "Andaman Islands",
-            subtitle = "Coastal sanctuaries",
+            subtitle = "Mangrove creeks & coral coves",
             countryRegion = "India",
             tag = "Not downloaded",
             category = "Coastal",
-            description = "Island archipelago trails, marine protected zones, tidal warning tables, and offline coast guard VHF frequencies.",
+            description = "Island archipelago trails, marine protected zones, tidal tables, and offline coast guard VHF references.",
             languages = "English • Hindi • Bengali",
             sampleReviewed = "24 Feb 2025",
             storageNeeded = "195 MB free",
+            climate = "Coastal · Warm & breezy",
+            terrain = "Limestone coves & mangroves",
+            bestSeason = "Nov – Apr",
             isDownloaded = false,
+            isSaved = false,
             isSamplePack = false,
             modules = defaultModules.map {
                 if (it.id == "mod_maps") it.copy(sizeMb = 110) else it
-            }
+            },
+            nearbyPlaces = listOf(
+                NearbyPlace(
+                    id = "np_a1",
+                    name = "Radhanagar Forest Approach",
+                    category = "Coastal Trail",
+                    detail = "Littoral forest path opening onto sheltered western shoreline.",
+                    distanceNote = "Sea level · 2.5 km path"
+                ),
+                NearbyPlace(
+                    id = "np_a2",
+                    name = "Baratang Mangrove Creek",
+                    category = "Estuary",
+                    detail = "Tidal limestone channels; check low-tide crossing windows.",
+                    distanceNote = "Tidal · Boat access"
+                )
+            )
         )
     )
 
     private val _travelPacks = MutableStateFlow(initialPacks)
     override val travelPacks: StateFlow<List<TravelPack>> = _travelPacks.asStateFlow()
+
+    private val _downloadProgress = MutableStateFlow<Map<String, Float>>(emptyMap())
+    override val downloadProgress: StateFlow<Map<String, Float>> = _downloadProgress.asStateFlow()
 
     override fun getPackById(id: String): TravelPack? {
         return _travelPacks.value.find { it.id == id }
@@ -159,20 +253,32 @@ class MockTravelPackRepository : TravelPackRepository {
         }
     }
 
-    override suspend fun downloadPack(packId: String) {
-        // TODO: Connect to backend API to download real .aranya regional pack archive
-        // TODO: Stream download progress and verify cryptographic SHA256 integrity hash
+    override fun toggleSavePack(packId: String) {
         _travelPacks.update { packs ->
             packs.map { pack ->
-                if (pack.id == packId) {
-                    pack.copy(isDownloaded = true, tag = "Downloaded")
-                } else pack
+                if (pack.id == packId) pack.copy(isSaved = !pack.isSaved) else pack
             }
         }
     }
 
+    override suspend fun downloadPack(packId: String) {
+        if (_downloadProgress.value.containsKey(packId)) return
+        // Stream smooth progress updates while preparing regional pack offline
+        for (step in 1..10) {
+            _downloadProgress.update { it + (packId to step / 10f) }
+            delay(110)
+        }
+        _travelPacks.update { packs ->
+            packs.map { pack ->
+                if (pack.id == packId) {
+                    pack.copy(isDownloaded = true, tag = "Available offline")
+                } else pack
+            }
+        }
+        _downloadProgress.update { it - packId }
+    }
+
     override suspend fun removePack(packId: String) {
-        // TODO: Call local storage manager to unmount and delete .aranya PMTiles and SQLite files
         _travelPacks.update { packs ->
             packs.map { pack ->
                 if (pack.id == packId) {
@@ -183,13 +289,12 @@ class MockTravelPackRepository : TravelPackRepository {
     }
 
     override fun getCapabilities(packId: String): List<OfflineCapability> {
-        // Returns the deterministic capabilities installed for the pack (shown on Offline Readiness screen)
         return listOf(
             OfflineCapability("cap_1", "Regional knowledge", CapabilityStatus.READY, "Ready"),
             OfflineCapability("cap_2", "Local search", CapabilityStatus.READY, "Ready"),
-            OfflineCapability("cap_3", "AI model", CapabilityStatus.PARTIALLY_AVAILABLE, "Partially available"),
-            OfflineCapability("cap_4", "Map data", CapabilityStatus.READY, "Ready"),
-            OfflineCapability("cap_5", "Offline routing", CapabilityStatus.NEEDS_DOWNLOAD, "Needs download"),
+            OfflineCapability("cap_3", "On-device assistant", CapabilityStatus.READY, "Ready"),
+            OfflineCapability("cap_4", "Topographic map data", CapabilityStatus.READY, "Ready"),
+            OfflineCapability("cap_5", "Offline trail routing", CapabilityStatus.NEEDS_DOWNLOAD, "Optional"),
             OfflineCapability("cap_6", "Safety guidance", CapabilityStatus.READY, "Ready"),
             OfflineCapability("cap_7", "Language phrases", CapabilityStatus.READY, "Ready")
         )
@@ -197,11 +302,16 @@ class MockTravelPackRepository : TravelPackRepository {
 
     override fun searchPacks(query: String, category: String): List<TravelPack> {
         return _travelPacks.value.filter { pack ->
-            val matchesCategory = (category == "All") || pack.category.equals(category, ignoreCase = true)
+            val matchesCategory = when (category) {
+                "All" -> true
+                "Saved" -> pack.isSaved
+                else -> pack.category.equals(category, ignoreCase = true)
+            }
             val matchesQuery = query.isBlank() ||
-                    pack.name.contains(query, ignoreCase = true) ||
-                    pack.countryRegion.contains(query, ignoreCase = true) ||
-                    pack.subtitle.contains(query, ignoreCase = true)
+                pack.name.contains(query, ignoreCase = true) ||
+                pack.countryRegion.contains(query, ignoreCase = true) ||
+                pack.subtitle.contains(query, ignoreCase = true) ||
+                pack.terrain.contains(query, ignoreCase = true)
             matchesCategory && matchesQuery
         }
     }
