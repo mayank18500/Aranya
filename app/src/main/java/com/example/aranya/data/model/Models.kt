@@ -70,7 +70,16 @@ data class ChatMessage(
     val sender: MessageSender,
     val text: String,
     val timestamp: Long = System.currentTimeMillis(),
-    val citations: List<CitationChunk> = emptyList()
+    val citations: List<CitationChunk> = emptyList(),
+    val attachmentUri: String? = null,
+    val attachmentName: String? = null,
+    val attachmentMimeType: String? = null
+)
+
+data class ChatAttachment(
+    val uri: String,
+    val displayName: String,
+    val mimeType: String
 )
 
 data class EmergencyContact(

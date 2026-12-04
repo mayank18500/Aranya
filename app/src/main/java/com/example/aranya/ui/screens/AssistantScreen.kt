@@ -1,5 +1,13 @@
 package com.example.aranya.ui.screens
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.content.ActivityNotFoundException
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.FileProvider
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -12,6 +20,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -39,6 +48,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -46,6 +56,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -56,15 +67,22 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
 import com.example.aranya.data.model.ChatMessage
+import com.example.aranya.data.model.ChatAttachment
 import com.example.aranya.data.model.MessageSender
 import com.example.aranya.data.repository.AssistantModelStatus
 import com.example.aranya.data.repository.AssistantRepository
 import com.example.aranya.data.repository.ModelStatusType
+import com.example.aranya.data.repository.displayName
 import com.example.aranya.ui.components.AranyaIcons
 import com.example.aranya.ui.components.AranyaTopBar
 import com.example.aranya.ui.theme.aranyaColors
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.util.Locale
 
 private val AVAILABLE_REGIONS = listOf(
     "Himalayas",
@@ -91,6 +109,30 @@ fun AssistantScreen(
     var inputMessage by remember { mutableStateOf("") }
     var selectedRegion by remember { mutableStateOf(initialRegion) }
     var showRegionMenu by remember { mutableStateOf(false) }
+    var selectedAttachment by remember { mutableStateOf<ChatAttachment?>(null) }
+    var attachmentError by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    val galleryPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) selectedAttachment = ChatAttachment(uri.toString(), context.displayName(uri), context.contentResolver.getType(uri) ?: "image/*")
+    }
+    val documentPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            val name = context.displayName(uri)
+            val mime = context.contentResolver.getType(uri) ?: ""
+            val extension = name.substringAfterLast('.', "").lowercase(Locale.ROOT)
+            if (extension in setOf("pdf", "txt") || mime in setOf("application/pdf", "text/plain")) {
+                selectedAttachment = ChatAttachment(uri.toString(), name, if (extension == "pdf" || mime == "application/pdf") "application/pdf" else "text/plain")
+                attachmentError = null
+            } else attachmentError = "Choose a PDF or TXT document."
+        }
+    }
+    var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
+    val cameraCapture = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { captured ->
+        val uri = pendingCameraUri
+        if (captured && uri != null) selectedAttachment = ChatAttachment(uri.toString(), "Camera photo.jpg", "image/jpeg")
+        else uri?.let { context.contentResolver.delete(it, null, null) }
+        pendingCameraUri = null
+    }
 
     LaunchedEffect(initialRegion) {
         if (initialRegion in AVAILABLE_REGIONS) {
@@ -134,10 +176,13 @@ fun AssistantScreen(
 
     fun submitMessage(text: String) {
         val trimmed = text.trim()
-        if (trimmed.isEmpty() || isProcessing) return
+        val attachment = selectedAttachment
+        if ((trimmed.isEmpty() && attachment == null) || isProcessing) return
         inputMessage = ""
+        selectedAttachment = null
+        attachmentError = null
         coroutineScope.launch {
-            assistantRepository.sendUserMessage(trimmed, selectedRegion)
+            assistantRepository.sendUserMessage(trimmed.ifBlank { "Please inspect this attachment and tell me what is important." }, selectedRegion, attachment)
         }
     }
 
@@ -352,12 +397,54 @@ fun AssistantScreen(
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 HorizontalDivider(color = MaterialTheme.aranyaColors.divider)
+                if (isProcessing && conversation.lastOrNull()?.sender != MessageSender.USER) {
+                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(Modifier.size(13.dp), strokeWidth = 1.8.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Preparing your request offline…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                selectedAttachment?.let { attachment ->
+                    AttachmentChip(
+                        attachment = attachment,
+                        onRemove = { selectedAttachment = null },
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)
+                    )
+                }
+                attachmentError?.let { error ->
+                    Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+                }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.Bottom
                 ) {
+                    IconButton(
+                        enabled = !isProcessing,
+                        onClick = {
+                            attachmentError = null
+                            val file = File(context.cacheDir, "assistant/capture_${System.currentTimeMillis()}.jpg")
+                            try {
+                                file.parentFile?.mkdirs()
+                                val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+                                pendingCameraUri = uri
+                                cameraCapture.launch(uri)
+                            } catch (_: ActivityNotFoundException) {
+                                attachmentError = "No camera app is available on this device."
+                            } catch (_: Exception) {
+                                attachmentError = "The camera could not be opened."
+                            }
+                        }
+                    ) { Icon(AranyaIcons.Camera, contentDescription = "Take photo", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    IconButton(enabled = !isProcessing, onClick = {
+                        attachmentError = null
+                        galleryPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    }) { Icon(AranyaIcons.Gallery, contentDescription = "Choose photo", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    IconButton(enabled = !isProcessing, onClick = {
+                        attachmentError = null
+                        documentPicker.launch(arrayOf("application/pdf", "text/plain"))
+                    }) { Icon(AranyaIcons.Document, contentDescription = "Choose PDF or TXT", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                     OutlinedTextField(
                         value = inputMessage,
                         onValueChange = { inputMessage = it },
@@ -391,7 +478,7 @@ fun AssistantScreen(
 
                     Spacer(modifier = Modifier.width(10.dp))
 
-                    val canSend = inputMessage.isNotBlank() && !isProcessing
+                    val canSend = (inputMessage.isNotBlank() || selectedAttachment != null) && !isProcessing
                     Box(
                         modifier = Modifier
                             .padding(bottom = 3.dp)
@@ -493,11 +580,21 @@ private fun JournalMessageItem(
                     .background(MaterialTheme.aranyaColors.sandTint)
                     .padding(horizontal = 14.dp, vertical = 11.dp)
             ) {
-                Text(
-                    text = message.text,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+                Column {
+                    if (message.attachmentUri != null) {
+                        if (message.attachmentMimeType?.startsWith("image/") == true) {
+                            AttachmentImage(message.attachmentUri, Modifier.fillMaxWidth().heightIn(max = 210.dp).clip(RoundedCornerShape(10.dp)))
+                        } else {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(AranyaIcons.Document, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                                Spacer(Modifier.width(6.dp))
+                                Text(message.attachmentName ?: "Document", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                        Spacer(Modifier.height(6.dp))
+                    }
+                    Text(message.text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+                }
             }
         }
     } else {
@@ -620,6 +717,42 @@ private fun JournalMessageItem(
             }
         }
     }
+}
+
+@Composable
+private fun AttachmentChip(attachment: ChatAttachment, onRemove: () -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.aranyaColors.sandTintSoft).padding(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (attachment.mimeType.startsWith("image/")) AttachmentImage(attachment.uri, Modifier.size(54.dp).clip(RoundedCornerShape(8.dp)))
+        else Icon(AranyaIcons.Document, contentDescription = null, modifier = Modifier.padding(horizontal = 12.dp).size(32.dp), tint = MaterialTheme.colorScheme.primary)
+        Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+            Text(attachment.displayName, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(if (attachment.mimeType.startsWith("image/")) "Image ready" else "${attachment.mimeType.substringAfter('/').uppercase()} · ready", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        IconButton(onClick = onRemove) { Icon(AranyaIcons.Close, contentDescription = "Remove attachment") }
+    }
+}
+
+@Composable
+private fun AttachmentImage(uri: String, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val bitmap by produceState<Bitmap?>(null, uri) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                val parsed = Uri.parse(uri)
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                context.contentResolver.openInputStream(parsed)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+                var sample = 1
+                while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 900) sample *= 2
+                val options = BitmapFactory.Options().apply { inSampleSize = sample; inPreferredConfig = Bitmap.Config.RGB_565 }
+                context.contentResolver.openInputStream(parsed)?.use { BitmapFactory.decodeStream(it, null, options) }
+            }.getOrNull()
+        }
+    }
+    if (bitmap != null) androidx.compose.foundation.Image(bitmap!!.asImageBitmap(), contentDescription = "Attached image", modifier = modifier)
+    else Box(modifier.background(MaterialTheme.aranyaColors.sandTint), contentAlignment = Alignment.Center) { Text("Image", style = MaterialTheme.typography.labelSmall) }
 }
 
 private data class ParsedAssistantMessage(

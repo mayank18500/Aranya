@@ -1,6 +1,7 @@
 package com.example.aranya.data.repository
 
 import com.example.aranya.data.model.ChatMessage
+import com.example.aranya.data.model.ChatAttachment
 import com.example.aranya.data.model.CitationChunk
 import com.example.aranya.data.model.MessageSender
 import kotlinx.coroutines.Job
@@ -30,6 +31,10 @@ interface AssistantRepository {
     val modelStatus: StateFlow<AssistantModelStatus>
     fun getSuggestedPrompts(regionId: String): List<String>
     suspend fun sendUserMessage(text: String, regionId: String)
+    suspend fun sendUserMessage(text: String, regionId: String, attachment: ChatAttachment?) {
+        if (attachment == null) sendUserMessage(text, regionId)
+        else throw UnsupportedOperationException("Attachments are not supported by this assistant")
+    }
     fun stopGeneration()
     fun clearChat()
 }

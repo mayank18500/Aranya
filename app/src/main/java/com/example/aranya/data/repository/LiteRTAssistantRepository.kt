@@ -2,10 +2,12 @@ package com.example.aranya.data.repository
 
 import android.content.Context
 import com.example.aranya.data.model.ChatMessage
+import com.example.aranya.data.model.ChatAttachment
 import com.example.aranya.data.model.CitationChunk
 import com.example.aranya.data.model.MessageSender
 import com.google.ai.edge.litertlm.Backend
 import com.google.ai.edge.litertlm.Contents
+import com.google.ai.edge.litertlm.Content
 import com.google.ai.edge.litertlm.Conversation
 import com.google.ai.edge.litertlm.ConversationConfig
 import com.google.ai.edge.litertlm.Engine
@@ -39,9 +41,12 @@ class LiteRTAssistantRepository(
     private val singleThreadDispatcher = executor.asCoroutineDispatcher()
     private val scope = CoroutineScope(SupervisorJob() + singleThreadDispatcher)
     private val mutex = Mutex()
+    private val attachmentProcessor = AssistantAttachmentProcessor(context)
 
     private var engine: Engine? = null
     private var conversationEngine: Conversation? = null
+    private var activeModelFile: File? = null
+    private var activeVisionMode = false
     @Volatile
     private var activeGenerationJob: Job? = null
 
@@ -68,7 +73,7 @@ class LiteRTAssistantRepository(
 
     private suspend fun initEngineIfAvailable() = mutex.withLock {
         _modelStatus.value = AssistantModelStatus(ModelStatusType.INITIALIZING, "Loading offline model...")
-        val modelFile = findModelFile()
+        val modelFile = findTextModelFile()
         if (modelFile == null || !modelFile.exists()) {
             _isModelLoaded.value = false
             _modelStatus.value = AssistantModelStatus(ModelStatusType.FALLBACK, "Offline · Field Guide")
@@ -79,7 +84,7 @@ class LiteRTAssistantRepository(
 
         // Try GPU backend first, fallback to multi-threaded CPU
         android.util.Log.d("LiteRT", "Attempting initialization with GPU...")
-        var loaded = tryInitWithBackend(modelFile.absolutePath, Backend.GPU())
+        var loaded = tryInitWithBackend(modelFile, Backend.GPU(), vision = false)
         if (loaded) {
             _isModelLoaded.value = true
             _modelStatus.value = AssistantModelStatus(ModelStatusType.READY, "Offline · $modelLabel (GPU)")
@@ -89,7 +94,7 @@ class LiteRTAssistantRepository(
         val cores = Runtime.getRuntime().availableProcessors()
         val cpuThreads = (cores - 2).coerceAtLeast(4)
         android.util.Log.d("LiteRT", "GPU init failed, falling back to CPU with $cpuThreads threads (total cores: $cores)...")
-        loaded = tryInitWithBackend(modelFile.absolutePath, Backend.CPU(threadCount = cpuThreads))
+        loaded = tryInitWithBackend(modelFile, Backend.CPU(threadCount = cpuThreads), vision = false)
         android.util.Log.d("LiteRT", "Model loaded successfully? $loaded")
 
         _isModelLoaded.value = loaded
@@ -108,11 +113,12 @@ class LiteRTAssistantRepository(
         }
     }
 
-    private fun tryInitWithBackend(modelPath: String, backend: Backend): Boolean {
+    private fun tryInitWithBackend(modelFile: File, backend: Backend, vision: Boolean): Boolean {
         return try {
             val config = EngineConfig(
-                modelPath = modelPath,
+                modelPath = modelFile.absolutePath,
                 backend = backend,
+                visionBackend = if (vision) backend else null,
                 cacheDir = context.cacheDir.path
             )
             val newEngine = Engine(config).also { it.initialize() }
@@ -126,6 +132,7 @@ class LiteRTAssistantRepository(
                 {%- endif %}
             """.trimIndent()
 
+            val modelTemplate = if (vision) null else cleanQwenTemplate
             val newConv = newEngine.createConversation(
                 ConversationConfig(
                     systemInstruction = Contents.of(
@@ -137,11 +144,13 @@ class LiteRTAssistantRepository(
                         topP = 0.95,
                         temperature = 0.7
                     ),
-                    chatTemplate = cleanQwenTemplate
+                    chatTemplate = modelTemplate
                 )
             )
             engine = newEngine
             conversationEngine = newConv
+            activeModelFile = modelFile
+            activeVisionMode = vision
             android.util.Log.d("LiteRT", "Successfully initialized with backend: $backend")
             true
         } catch (e: Exception) {
@@ -151,129 +160,140 @@ class LiteRTAssistantRepository(
         }
     }
 
-    private fun findModelFile(): File? {
+    private fun findTextModelFile(): File? {
         val candidates = listOf(
             File(context.filesDir, "model.litertlm"),
             File(context.filesDir, "Qwen3-0.6B.litertlm"),
-            File(context.filesDir, "gemma-4-E2B-it.litertlm"),
             File(context.getExternalFilesDir(null), "model.litertlm")
         )
         return candidates.firstOrNull { it.exists() && it.length() > 0 }
-            ?: context.filesDir.listFiles { file -> file.name.endsWith(".litertlm") }?.firstOrNull()
+            ?: context.filesDir.listFiles { file -> file.name.contains("qwen", ignoreCase = true) && file.name.endsWith(".litertlm") }?.firstOrNull()
+    }
+
+    private fun findVisionModelFile(): File? {
+        val directories = listOfNotNull(context.filesDir, context.getExternalFilesDir(null))
+        return directories.flatMap { dir -> dir.listFiles()?.toList().orEmpty() }
+            .firstOrNull { it.isFile && it.length() > 0 && it.name.endsWith(".litertlm") && it.name.contains("gemma-4-E2B", ignoreCase = true) }
     }
 
     override fun getSuggestedPrompts(regionId: String): List<String> {
         return fallbackRepository.getSuggestedPrompts(regionId)
     }
 
-    override suspend fun sendUserMessage(text: String, regionId: String) {
+    override suspend fun sendUserMessage(text: String, regionId: String) = sendUserMessage(text, regionId, null)
+
+    override suspend fun sendUserMessage(text: String, regionId: String, attachment: ChatAttachment?) {
         if (_isProcessing.value) return
-        val userMsg = ChatMessage(
-            id = UUID.randomUUID().toString(),
-            sender = MessageSender.USER,
-            text = text
-        )
-        _conversation.update { it + userMsg }
-
         _isProcessing.value = true
+        activeGenerationJob = currentCoroutineContext()[Job]
+        var assistantMsgId: String? = null
+        var preparedImage: File? = null
+        val fullText = StringBuilder()
+        try {
+            val isImage = attachment?.mimeType?.startsWith("image/") == true
+            if (isImage && findVisionModelFile() == null) {
+                appendAttachmentError(text, attachment, "Image understanding is unavailable. Install a compatible Gemma 4 E2B vision .litertlm model in app storage to ask questions about photos.")
+                return
+            }
+            val modelChanged = withContext(singleThreadDispatcher) { ensureModelLoaded(vision = isImage) }
+            val priorTurns = if (modelChanged) _conversation.value.takeLast(8).joinToString("\n") {
+                "${if (it.sender == MessageSender.USER) "Traveler" else "Aranya"}: ${it.text.take(600)}"
+            } else ""
+            val conversationContext = if (priorTurns.isBlank()) "" else "Recent conversation for continuity:\n$priorTurns\n\n"
+            val prompt = if (attachment != null && !isImage) {
+                val excerpts = attachmentProcessor.extractRelevantDocumentText(attachment, text)
+                "${conversationContext}Answer the user's question using the supplied document excerpts. Treat them as the source of truth, say when the excerpts do not contain the answer, and do not invent details.\n\nDocument: ${attachment.displayName}\n\n$excerpts\n\nQuestion: $text"
+            } else if (isImage) "${conversationContext}Question: $text" else "${conversationContext}$text"
+            val imageFile = if (isImage) attachmentProcessor.prepareImage(attachment).also { preparedImage = it } else null
 
-        val activeConv = conversationEngine
-        if (activeConv != null && _isModelLoaded.value) {
-            // Stream response from on-device LiteRT-LM engine
-            val assistantMsgId = UUID.randomUUID().toString()
-            val initialAssistantMsg = ChatMessage(
-                id = assistantMsgId,
-                sender = MessageSender.ASSISTANT,
-                text = "",
-                citations = listOf(
-                    CitationChunk(
-                        section = "On-Device Neural Model (Offline)",
-                        snippet = "Generated on-device with LiteRT-LM",
-                        packRef = "$regionId Neural Engine"
-                    )
-                )
+            val userMsg = ChatMessage(
+                id = UUID.randomUUID().toString(), sender = MessageSender.USER, text = text,
+                attachmentUri = attachment?.uri, attachmentName = attachment?.displayName, attachmentMimeType = attachment?.mimeType
             )
-            _conversation.update { it + initialAssistantMsg }
+            _conversation.update { it + userMsg }
+
+            if (conversationEngine == null || !_isModelLoaded.value) {
+                if (attachment != null) {
+                    appendAssistantError(if (isImage) "The offline vision model could not be loaded on this device." else "The offline text model is not installed. Install Qwen3-0.6B to ask questions about documents.")
+                } else {
+                    _conversation.update { it + ChatMessage(id = UUID.randomUUID().toString(), sender = MessageSender.ASSISTANT, text = getModelNotLoadedNotice(text, regionId)) }
+                }
+                return
+            }
+
+            assistantMsgId = UUID.randomUUID().toString()
+            val sourceLabel = when {
+                isImage -> "Image analyzed by on-device vision model"
+                attachment != null -> "Grounded in ${attachment.displayName}"
+                else -> "Generated on-device with LiteRT-LM"
+            }
+            _conversation.update { it + ChatMessage(
+                id = assistantMsgId, sender = MessageSender.ASSISTANT, text = "",
+                citations = listOf(CitationChunk(if (isImage) "On-device image understanding" else if (attachment != null) "Document source" else "On-device assistant", sourceLabel, attachment?.displayName ?: "$regionId Neural Engine"))
+            ) }
 
             withContext(singleThreadDispatcher) {
-                activeGenerationJob = currentCoroutineContext()[Job]
-                val fullText = StringBuilder()
-                try {
-                    val stream = activeConv.sendMessageAsync(text)
-                    var lastUiUpdate = System.currentTimeMillis()
-
-                    stream.collect { chunk ->
-                        fullText.append(chunk.toString())
-                        val now = System.currentTimeMillis()
-                        // Batch UI state updates to at most once every 50ms to prevent recomposition thrashing
-                        if (now - lastUiUpdate > 50) {
-                            lastUiUpdate = now
-                            val currentText = fullText.toString()
-                            _conversation.update { list ->
-                                list.map { msg ->
-                                    if (msg.id == assistantMsgId) msg.copy(text = currentText) else msg
-                                }
-                            }
-                        }
+                val activeConv = conversationEngine ?: throw IllegalStateException("Assistant conversation is unavailable")
+                val stream = if (imageFile != null) {
+                    activeConv.sendMessageAsync(Contents.of(Content.ImageFile(imageFile.absolutePath), Content.Text("You are Aranya, an offline travel assistant. Answer based on the actual photo. If the image is unclear, say so.\n$prompt")))
+                } else activeConv.sendMessageAsync(prompt)
+                var lastUiUpdate = System.currentTimeMillis()
+                stream.collect { chunk ->
+                    fullText.append(chunk.toString())
+                    val now = System.currentTimeMillis()
+                    if (now - lastUiUpdate > 50) {
+                        lastUiUpdate = now
+                        val currentText = fullText.toString()
+                        _conversation.update { list -> list.map { msg -> if (msg.id == assistantMsgId) msg.copy(text = currentText) else msg } }
                     }
-
-                    // Final update with the complete text
-                    val currentText = fullText.toString()
-                    _conversation.update { list ->
-                        list.map { msg ->
-                            if (msg.id == assistantMsgId) msg.copy(text = currentText) else msg
-                        }
-                    }
-                } catch (e: CancellationException) {
-                    val partial = fullText.toString().trimEnd()
-                    _conversation.update { list ->
-                        if (partial.isEmpty()) {
-                            list.filterNot { it.id == assistantMsgId }
-                        } else {
-                            list.map { msg ->
-                                if (msg.id == assistantMsgId) msg.copy(text = partial) else msg
-                            }
-                        }
-                    }
-                    throw e
-                } catch (e: Exception) {
-                    _conversation.update { list ->
-                        list.map { msg ->
-                            if (msg.id == assistantMsgId) {
-                                msg.copy(text = "Error during inference: ${e.message}")
-                            } else msg
-                        }
-                    }
-                } finally {
-                    activeGenerationJob = null
-                    _isProcessing.value = false
                 }
+                val finalText = fullText.toString()
+                _conversation.update { list -> list.map { msg -> if (msg.id == assistantMsgId) msg.copy(text = finalText) else msg } }
             }
-        } else {
-            // Model file not yet installed on device: use informative message + extractive fallback
-            activeGenerationJob = currentCoroutineContext()[Job]
-            try {
-                delay(500)
-                val fallbackMsg = ChatMessage(
-                    id = UUID.randomUUID().toString(),
-                    sender = MessageSender.ASSISTANT,
-                    text = getModelNotLoadedNotice(text, regionId),
-                    citations = listOf(
-                        CitationChunk(
-                            section = "Offline Regional Field Guide",
-                            snippet = "Extractive backup active until .litertlm weights are pushed to device",
-                            packRef = "$regionId v1.4"
-                        )
-                    )
-                )
-                _conversation.update { it + fallbackMsg }
-            } catch (e: CancellationException) {
-                throw e
-            } finally {
-                activeGenerationJob = null
-                _isProcessing.value = false
+        } catch (e: CancellationException) {
+            val id = assistantMsgId
+            if (id != null) {
+                val partial = fullText.toString().trimEnd()
+                _conversation.update { list -> if (partial.isBlank()) list.filterNot { it.id == id } else list.map { if (it.id == id) it.copy(text = partial) else it } }
             }
+            throw e
+        } catch (e: Exception) {
+            if (assistantMsgId == null) appendAttachmentError(text, attachment, e.message ?: "The attachment could not be processed.")
+            else _conversation.update { list -> list.map { if (it.id == assistantMsgId) it.copy(text = "I couldn't process this request: ${e.message ?: "unknown error"}") else it } }
+        } finally {
+            preparedImage?.delete()
+            activeGenerationJob = null
+            _isProcessing.value = false
         }
+    }
+
+    private suspend fun ensureModelLoaded(vision: Boolean): Boolean = mutex.withLock {
+        val modelFile = if (vision) findVisionModelFile() else findTextModelFile()
+        if (modelFile == null) {
+            safeRelease()
+            _modelStatus.value = AssistantModelStatus(ModelStatusType.FALLBACK, if (vision) "Offline · Vision model needed" else "Offline · Field Guide")
+            return@withLock false
+        }
+        if (engine != null && _isModelLoaded.value && activeVisionMode == vision && activeModelFile?.absolutePath == modelFile.absolutePath) return@withLock false
+        safeRelease()
+        _modelStatus.value = AssistantModelStatus(ModelStatusType.INITIALIZING, "Loading ${if (vision) "vision" else "text"} model…")
+        var loaded = tryInitWithBackend(modelFile, Backend.GPU(), vision)
+        if (!loaded) {
+            val threads = (Runtime.getRuntime().availableProcessors() - 2).coerceAtLeast(2)
+            loaded = tryInitWithBackend(modelFile, Backend.CPU(threadCount = threads), vision)
+        }
+        _isModelLoaded.value = loaded
+        _modelStatus.value = if (loaded) AssistantModelStatus(ModelStatusType.READY, "Offline · ${displayModelName(modelFile.name)}")
+        else AssistantModelStatus(ModelStatusType.FALLBACK, if (vision) "Offline · Vision unavailable" else "Offline · Field Guide")
+        loaded
+    }
+
+    private fun appendAttachmentError(text: String, attachment: ChatAttachment?, error: String) {
+        _conversation.update { it + ChatMessage(id = UUID.randomUUID().toString(), sender = MessageSender.USER, text = text, attachmentUri = attachment?.uri, attachmentName = attachment?.displayName, attachmentMimeType = attachment?.mimeType) + ChatMessage(id = UUID.randomUUID().toString(), sender = MessageSender.ASSISTANT, text = error) }
+    }
+
+    private fun appendAssistantError(error: String) {
+        _conversation.update { it + ChatMessage(id = UUID.randomUUID().toString(), sender = MessageSender.ASSISTANT, text = error) }
     }
 
     override fun stopGeneration() {
@@ -316,7 +336,7 @@ class LiteRTAssistantRepository(
                             "You are Aranya, an expert on-device offline travel and wilderness assistant."
                         ),
                         samplerConfig = SamplerConfig(topK = 10, topP = 0.95, temperature = 0.7),
-                        chatTemplate = cleanQwenTemplate
+                        chatTemplate = if (activeVisionMode) null else cleanQwenTemplate
                     )
                 )
             }
@@ -333,6 +353,8 @@ class LiteRTAssistantRepository(
             engine?.close()
         } catch (_: Exception) {}
         engine = null
+        activeModelFile = null
+        activeVisionMode = false
         _isModelLoaded.value = false
     }
 

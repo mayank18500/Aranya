@@ -643,6 +643,32 @@ object AranyaIcons {
         }
     }.build()
 
+    val Camera: ImageVector = ImageVector.Builder("Camera", 24.dp, 24.dp, 24f, 24f).apply {
+        path(fill = null, stroke = SolidColor(Color.Black), strokeLineWidth = 1.8f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+            moveTo(4f, 7f); horizontalLineTo(8f); lineTo(9.5f, 5f); horizontalLineTo(14.5f); lineTo(16f, 7f); horizontalLineTo(20f)
+            curveTo(21.1f, 7f, 22f, 7.9f, 22f, 9f); verticalLineTo(18f); curveTo(22f, 19.1f, 21.1f, 20f, 20f, 20f)
+            horizontalLineTo(4f); curveTo(2.9f, 20f, 2f, 19.1f, 2f, 18f); verticalLineTo(9f); curveTo(2f, 7.9f, 2.9f, 7f, 4f, 7f)
+            moveTo(12f, 10f); curveTo(14.2f, 10f, 16f, 11.8f, 16f, 14f); curveTo(16f, 16.2f, 14.2f, 18f, 12f, 18f)
+            curveTo(9.8f, 18f, 8f, 16.2f, 8f, 14f); curveTo(8f, 11.8f, 9.8f, 10f, 12f, 10f)
+        }
+    }.build()
+
+    val Gallery: ImageVector = ImageVector.Builder("Gallery", 24.dp, 24.dp, 24f, 24f).apply {
+        path(fill = null, stroke = SolidColor(Color.Black), strokeLineWidth = 1.8f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+            moveTo(4f, 4f); horizontalLineTo(20f); curveTo(21.1f, 4f, 22f, 4.9f, 22f, 6f); verticalLineTo(18f)
+            curveTo(22f, 19.1f, 21.1f, 20f, 20f, 20f); horizontalLineTo(4f); curveTo(2.9f, 20f, 2f, 19.1f, 2f, 18f)
+            verticalLineTo(6f); curveTo(2f, 4.9f, 2.9f, 4f, 4f, 4f); close(); moveTo(2f, 16f); lineTo(8f, 10f); lineTo(12f, 14f)
+            lineTo(15f, 11f); lineTo(22f, 18f); moveTo(16f, 8f); verticalLineTo(8.01f)
+        }
+    }.build()
+
+    val Document: ImageVector = ImageVector.Builder("Document", 24.dp, 24.dp, 24f, 24f).apply {
+        path(fill = null, stroke = SolidColor(Color.Black), strokeLineWidth = 1.8f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+            moveTo(6f, 3f); horizontalLineTo(14f); lineTo(19f, 8f); verticalLineTo(21f); horizontalLineTo(6f); close()
+            moveTo(14f, 3f); verticalLineTo(8f); horizontalLineTo(19f); moveTo(9f, 13f); horizontalLineTo(16f); moveTo(9f, 17f); horizontalLineTo(16f)
+        }
+    }.build()
+
     val ChevronDown: ImageVector = ImageVector.Builder(
         name = "ChevronDown",
         defaultWidth = 24.dp,
