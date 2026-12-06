@@ -123,3 +123,39 @@ data class UserSettings(
     val locationPermissionEnabled: Boolean = false,
     val themeMode: String = "System default"
 )
+
+data class OnDeviceModelSpec(
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val capabilitySummary: String,
+    val fileName: String,
+    val downloadUrl: String,
+    val approxSizeMb: Int,
+    val minValidBytes: Long,
+    val isVision: Boolean
+)
+
+enum class ModelInstallState {
+    NOT_INSTALLED,
+    DOWNLOADING,
+    INSTALLED,
+    ERROR
+}
+
+data class OnDeviceModelUiState(
+    val spec: OnDeviceModelSpec,
+    val status: ModelInstallState = ModelInstallState.NOT_INSTALLED,
+    val installedBytes: Long = 0L,
+    val downloadedBytes: Long = 0L,
+    val totalBytes: Long = 0L,
+    val errorMessage: String? = null,
+    val fileNameOnDisk: String? = null
+) {
+    val progress: Float
+        get() = if (totalBytes > 0L) {
+            (downloadedBytes.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f)
+        } else {
+            0f
+        }
+}

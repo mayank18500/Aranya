@@ -1,14 +1,19 @@
 package com.example.aranya.ui.screens
 
+import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.content.ActivityNotFoundException
 import android.net.Uri
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -32,17 +37,20 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -68,11 +76,16 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.net.toUri
 import com.example.aranya.data.model.ChatMessage
 import com.example.aranya.data.model.ChatAttachment
 import com.example.aranya.data.model.MessageSender
+import com.example.aranya.data.model.ModelInstallState
+import com.example.aranya.data.model.OnDeviceModelUiState
 import com.example.aranya.data.repository.AssistantModelStatus
 import com.example.aranya.data.repository.AssistantRepository
+import com.example.aranya.data.repository.DownloadTriggerResult
+import com.example.aranya.data.repository.ModelRepository
 import com.example.aranya.data.repository.ModelStatusType
 import com.example.aranya.data.repository.displayName
 import com.example.aranya.ui.components.AranyaIcons
@@ -96,6 +109,8 @@ fun AssistantScreen(
     assistantRepository: AssistantRepository,
     onNavigateToSettings: () -> Unit,
     modifier: Modifier = Modifier,
+    modelRepository: ModelRepository? = null,
+    onNavigateToOfflineModels: () -> Unit = {},
     initialRegion: String = "Himalayas",
     pendingPrompt: String? = null,
     onConsumePendingPrompt: () -> Unit = {}
@@ -104,6 +119,9 @@ fun AssistantScreen(
     val conversation by assistantRepository.conversation.collectAsState()
     val isProcessing by assistantRepository.isProcessing.collectAsState()
     val modelStatus by assistantRepository.modelStatus.collectAsState()
+    val aiModels by (modelRepository?.models?.collectAsState() ?: remember { mutableStateOf(emptyList()) })
+    val textModelState = aiModels.firstOrNull { !it.spec.isVision }
+    val visionModelState = aiModels.firstOrNull { it.spec.isVision }
     val listState = rememberLazyListState()
 
     var inputMessage by remember { mutableStateOf("") }
@@ -111,7 +129,52 @@ fun AssistantScreen(
     var showRegionMenu by remember { mutableStateOf(false) }
     var selectedAttachment by remember { mutableStateOf<ChatAttachment?>(null) }
     var attachmentError by remember { mutableStateOf<String?>(null) }
+    var showVisionModelDialog by remember { mutableStateOf(false) }
+    var wifiConfirmModel by remember { mutableStateOf<OnDeviceModelUiState?>(null) }
+    var storageWarningMessage by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
+
+    var pendingDownloadRequest by remember { mutableStateOf<Pair<OnDeviceModelUiState, Boolean>?>(null) }
+    var askedNotificationPermission by remember { mutableStateOf(false) }
+
+    fun startDownloadNow(target: OnDeviceModelUiState, bypassWifi: Boolean) {
+        val repo = modelRepository ?: return
+        when (repo.startDownload(target.spec.id, bypassWifiCheck = bypassWifi)) {
+            DownloadTriggerResult.STARTED -> Unit
+            DownloadTriggerResult.NEEDS_WIFI_CONFIRMATION -> {
+                wifiConfirmModel = target
+            }
+            DownloadTriggerResult.INSUFFICIENT_STORAGE -> {
+                storageWarningMessage =
+                    "Not enough free storage on this device to download ${target.spec.title}."
+            }
+            DownloadTriggerResult.ALREADY_DOWNLOADING -> Unit
+        }
+    }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { _ ->
+        val pending = pendingDownloadRequest
+        pendingDownloadRequest = null
+        if (pending != null) {
+            startDownloadNow(pending.first, pending.second)
+        }
+    }
+
+    fun triggerModelDownload(target: OnDeviceModelUiState, bypassWifi: Boolean) {
+        val shouldAskNotification = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !askedNotificationPermission &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        if (shouldAskNotification) {
+            askedNotificationPermission = true
+            pendingDownloadRequest = target to bypassWifi
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            startDownloadNow(target, bypassWifi)
+        }
+    }
     val galleryPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) selectedAttachment = ChatAttachment(uri.toString(), context.displayName(uri), context.contentResolver.getType(uri) ?: "image/*")
     }
@@ -310,6 +373,16 @@ fun AssistantScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
 
+                        if (textModelState != null && textModelState.status != ModelInstallState.INSTALLED) {
+                            Spacer(modifier = Modifier.height(18.dp))
+                            InlineTextModelSetupCard(
+                                modelState = textModelState,
+                                onDownloadClick = { triggerModelDownload(textModelState, bypassWifi = false) },
+                                onCancelClick = { modelRepository?.cancelDownload(textModelState.spec.id) },
+                                onManageModels = onNavigateToOfflineModels
+                            )
+                        }
+
                         Spacer(modifier = Modifier.height(26.dp))
 
                         Text(
@@ -397,6 +470,45 @@ fun AssistantScreen(
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 HorizontalDivider(color = MaterialTheme.aranyaColors.divider)
+                if (conversation.isNotEmpty() && textModelState?.status == ModelInstallState.DOWNLOADING) {
+                    val activeDownload = textModelState
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 16.dp, top = 8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Downloading ${activeDownload.spec.title} · ${(activeDownload.progress * 100).toInt()}%",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = "Cancel",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .clickable { modelRepository?.cancelDownload(activeDownload.spec.id) }
+                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        LinearProgressIndicator(
+                            progress = { activeDownload.progress },
+                            color = MaterialTheme.colorScheme.primary,
+                            trackColor = MaterialTheme.aranyaColors.sandTint,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(3.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                        )
+                    }
+                }
                 if (isProcessing && conversation.lastOrNull()?.sender != MessageSender.USER) {
                     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(Modifier.size(13.dp), strokeWidth = 1.8.dp)
@@ -424,6 +536,10 @@ fun AssistantScreen(
                         enabled = !isProcessing,
                         onClick = {
                             attachmentError = null
+                            if (visionModelState != null && visionModelState.status != ModelInstallState.INSTALLED) {
+                                showVisionModelDialog = true
+                                return@IconButton
+                            }
                             val file = File(context.cacheDir, "assistant/capture_${System.currentTimeMillis()}.jpg")
                             try {
                                 file.parentFile?.mkdirs()
@@ -439,6 +555,10 @@ fun AssistantScreen(
                     ) { Icon(AranyaIcons.Camera, contentDescription = "Take photo", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                     IconButton(enabled = !isProcessing, onClick = {
                         attachmentError = null
+                        if (visionModelState != null && visionModelState.status != ModelInstallState.INSTALLED) {
+                            showVisionModelDialog = true
+                            return@IconButton
+                        }
                         galleryPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                     }) { Icon(AranyaIcons.Gallery, contentDescription = "Choose photo", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                     IconButton(enabled = !isProcessing, onClick = {
@@ -510,6 +630,339 @@ fun AssistantScreen(
                 }
             }
         }
+    }
+
+    if (showVisionModelDialog && visionModelState != null) {
+        val displayTotal = if (visionModelState.totalBytes > 0L) {
+            visionModelState.totalBytes
+        } else {
+            visionModelState.spec.approxSizeMb.toLong() * 1024L * 1024L
+        }
+        AlertDialog(
+            onDismissRequest = { showVisionModelDialog = false },
+            containerColor = MaterialTheme.colorScheme.surface,
+            titleContentColor = MaterialTheme.aranyaColors.headingColor,
+            textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            title = {
+                Text(
+                    text = if (visionModelState.status == ModelInstallState.DOWNLOADING) {
+                        "Downloading ${visionModelState.spec.title}"
+                    } else {
+                        "Vision model required"
+                    },
+                    style = MaterialTheme.typography.headlineMedium
+                )
+            },
+            text = {
+                Column {
+                    if (visionModelState.status == ModelInstallState.DOWNLOADING) {
+                        Text(
+                            text = "${formatModelBytes(visionModelState.downloadedBytes)} / ${formatModelBytes(displayTotal)} (${(visionModelState.progress * 100).toInt()}%)",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        LinearProgressIndicator(
+                            progress = { visionModelState.progress },
+                            color = MaterialTheme.colorScheme.primary,
+                            trackColor = MaterialTheme.aranyaColors.sandTint,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(5.dp)
+                                .clip(RoundedCornerShape(3.dp))
+                        )
+                    } else {
+                        Text(
+                            text = "Camera and photo questions run offline with ${visionModelState.spec.title} (~2.6 GB). Download it to your device to inspect trail photos.",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        if (visionModelState.status == ModelInstallState.ERROR && visionModelState.errorMessage != null) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = visionModelState.errorMessage,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.aranyaColors.danger
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                if (visionModelState.status == ModelInstallState.DOWNLOADING) {
+                    TextButton(onClick = { showVisionModelDialog = false }) {
+                        Text("Hide", color = MaterialTheme.colorScheme.primary)
+                    }
+                } else {
+                    TextButton(
+                        onClick = {
+                            triggerModelDownload(visionModelState, bypassWifi = false)
+                        }
+                    ) {
+                        Text(
+                            text = if (visionModelState.status == ModelInstallState.ERROR) {
+                                "Retry (~2.6 GB)"
+                            } else {
+                                "Download (~2.6 GB)"
+                            },
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            },
+            dismissButton = {
+                if (visionModelState.status == ModelInstallState.DOWNLOADING) {
+                    TextButton(
+                        onClick = {
+                            modelRepository?.cancelDownload(visionModelState.spec.id)
+                            showVisionModelDialog = false
+                        }
+                    ) {
+                        Text("Cancel download", color = MaterialTheme.aranyaColors.danger)
+                    }
+                } else {
+                    TextButton(
+                        onClick = {
+                            showVisionModelDialog = false
+                            onNavigateToOfflineModels()
+                        }
+                    ) {
+                        Text("Manage models", color = MaterialTheme.colorScheme.onSurface)
+                    }
+                }
+            }
+        )
+    }
+
+    wifiConfirmModel?.let { target ->
+        AlertDialog(
+            onDismissRequest = { wifiConfirmModel = null },
+            containerColor = MaterialTheme.colorScheme.surface,
+            titleContentColor = MaterialTheme.aranyaColors.headingColor,
+            textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            title = {
+                Text(
+                    text = "Download on mobile data?",
+                    style = MaterialTheme.typography.headlineMedium
+                )
+            },
+            text = {
+                val sizeLabel = if (target.spec.approxSizeMb >= 1024) {
+                    String.format(Locale.US, "%.1f GB", target.spec.approxSizeMb / 1024f)
+                } else {
+                    "${target.spec.approxSizeMb} MB"
+                }
+                Text(
+                    text = "Wi-Fi-only downloads are enabled in Settings. ${target.spec.title} is about $sizeLabel.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        wifiConfirmModel = null
+                        triggerModelDownload(target, bypassWifi = true)
+                    }
+                ) {
+                    Text(
+                        text = "Download anyway",
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { wifiConfirmModel = null }) {
+                    Text("Cancel", color = MaterialTheme.colorScheme.onSurface)
+                }
+            }
+        )
+    }
+
+    storageWarningMessage?.let { msg ->
+        AlertDialog(
+            onDismissRequest = { storageWarningMessage = null },
+            containerColor = MaterialTheme.colorScheme.surface,
+            titleContentColor = MaterialTheme.aranyaColors.headingColor,
+            textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            title = {
+                Text("Not enough storage", style = MaterialTheme.typography.headlineMedium)
+            },
+            text = {
+                Text(msg, style = MaterialTheme.typography.bodyMedium)
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        storageWarningMessage = null
+                        onNavigateToOfflineModels()
+                    }
+                ) {
+                    Text("Manage storage", color = MaterialTheme.colorScheme.primary)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { storageWarningMessage = null }) {
+                    Text("Close", color = MaterialTheme.colorScheme.onSurface)
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun InlineTextModelSetupCard(
+    modelState: OnDeviceModelUiState,
+    onDownloadClick: () -> Unit,
+    onCancelClick: () -> Unit,
+    onManageModels: () -> Unit
+) {
+    val displayTotal = if (modelState.totalBytes > 0L) {
+        modelState.totalBytes
+    } else {
+        modelState.spec.approxSizeMb.toLong() * 1024L * 1024L
+    }
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.aranyaColors.sandTintSoft,
+        border = BorderStroke(1.dp, MaterialTheme.aranyaColors.divider)
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "ON-DEVICE AI MODEL",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.aranyaColors.textMuted
+                )
+                Text(
+                    text = "All models →",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable(onClick = onManageModels)
+                        .padding(horizontal = 4.dp, vertical = 2.dp)
+                )
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = "${modelState.spec.title} (~${modelState.spec.approxSizeMb} MB)",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.aranyaColors.headingColor
+            )
+            Spacer(modifier = Modifier.height(3.dp))
+            when (modelState.status) {
+                ModelInstallState.DOWNLOADING -> {
+                    Text(
+                        text = "Downloading ${formatModelBytes(modelState.downloadedBytes)} / ${formatModelBytes(displayTotal)} (${(modelState.progress * 100).toInt()}%)",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    LinearProgressIndicator(
+                        progress = { modelState.progress },
+                        color = MaterialTheme.colorScheme.primary,
+                        trackColor = MaterialTheme.aranyaColors.sandTint,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Continues in background if you switch apps.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.aranyaColors.textMuted,
+                            modifier = Modifier.weight(1f)
+                        )
+                        TextButton(onClick = onCancelClick) {
+                            Text(
+                                text = "Cancel",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+                ModelInstallState.ERROR -> {
+                    Text(
+                        text = modelState.errorMessage ?: "Download failed. Tap Retry to continue.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.aranyaColors.danger
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(onClick = onDownloadClick)
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = AranyaIcons.Download,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Retry download",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+                else -> {
+                    Text(
+                        text = "Download directly inside Aranya for offline AI chat and PDF/TXT reading.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(MaterialTheme.aranyaColors.brandGreen)
+                            .clickable(onClick = onDownloadClick)
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = AranyaIcons.Download,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Download model",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun formatModelBytes(bytes: Long): String {
+    val mb = bytes / (1024.0 * 1024.0)
+    return if (mb >= 1024.0) {
+        String.format(Locale.US, "%.2f GB", mb / 1024.0)
+    } else {
+        String.format(Locale.US, "%.0f MB", mb)
     }
 }
 
@@ -741,7 +1194,7 @@ private fun AttachmentImage(uri: String, modifier: Modifier = Modifier) {
     val bitmap by produceState<Bitmap?>(null, uri) {
         value = withContext(Dispatchers.IO) {
             runCatching {
-                val parsed = Uri.parse(uri)
+                val parsed = uri.toUri()
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 context.contentResolver.openInputStream(parsed)?.use { BitmapFactory.decodeStream(it, null, bounds) }
                 var sample = 1

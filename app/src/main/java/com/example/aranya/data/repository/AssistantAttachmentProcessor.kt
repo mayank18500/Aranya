@@ -3,8 +3,11 @@ package com.example.aranya.data.repository
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
 import android.net.Uri
+import android.os.Build
 import android.provider.OpenableColumns
+import androidx.core.net.toUri
 import com.example.aranya.data.model.ChatAttachment
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.pdmodel.PDDocument
@@ -21,20 +24,47 @@ internal class AssistantAttachmentProcessor(private val context: Context) {
     private val attachmentDir = File(context.cacheDir, "assistant").apply { mkdirs() }
 
     suspend fun prepareImage(attachment: ChatAttachment): File = withContext(Dispatchers.IO) {
-        val uri = Uri.parse(attachment.uri)
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-            ?: throw IllegalArgumentException("This image could not be opened.")
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw IllegalArgumentException("This image is invalid or unsupported.")
-        var sampleSize = 1
-        while (maxOf(bounds.outWidth, bounds.outHeight) / sampleSize > 1280) sampleSize *= 2
-        val options = BitmapFactory.Options().apply { inSampleSize = sampleSize; inPreferredConfig = Bitmap.Config.RGB_565 }
-        val bitmap = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
-            ?: throw IllegalArgumentException("This image could not be decoded.")
+        val uri = attachment.uri.toUri()
+        val bitmap = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            try {
+                ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { decoder, info, _ ->
+                    val maxDim = maxOf(info.size.width, info.size.height)
+                    if (maxDim > 1280) {
+                        val scale = 1280f / maxDim
+                        decoder.setTargetSize(
+                            (info.size.width * scale).toInt().coerceAtLeast(1),
+                            (info.size.height * scale).toInt().coerceAtLeast(1)
+                        )
+                    }
+                    decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                }
+            } catch (e: Exception) {
+                android.util.Log.e("AssistantAttachment", "Failed to decode image $uri", e)
+                throw IllegalArgumentException("This image could not be opened or its format is unsupported.")
+            }
+        } else {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            val opened = context.contentResolver.openInputStream(uri)?.use {
+                BitmapFactory.decodeStream(it, null, bounds)
+                true
+            } ?: false
+            if (!opened) throw IllegalArgumentException("This image could not be opened.")
+            if ((bounds.outWidth <= 0) || (bounds.outHeight <= 0)) {
+                throw IllegalArgumentException("This image is invalid or unsupported.")
+            }
+            var sampleSize = 1
+            while (maxOf(bounds.outWidth, bounds.outHeight) / sampleSize > 1280) sampleSize *= 2
+            val options = BitmapFactory.Options().apply {
+                inSampleSize = sampleSize
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+            }
+            context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+                ?: throw IllegalArgumentException("This image could not be decoded.")
+        }
         try {
             val file = File.createTempFile("vision_", ".jpg", attachmentDir)
             FileOutputStream(file).use { out ->
-                if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 88, out)) throw IllegalArgumentException("This image could not be prepared.")
+                if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 90, out)) throw IllegalArgumentException("This image could not be prepared.")
             }
             file
         } finally {
@@ -43,7 +73,7 @@ internal class AssistantAttachmentProcessor(private val context: Context) {
     }
 
     suspend fun extractRelevantDocumentText(attachment: ChatAttachment, question: String): String = withContext(Dispatchers.IO) {
-        val source = Uri.parse(attachment.uri)
+        val source = attachment.uri.toUri()
         val file = File.createTempFile("document_", safeExtension(attachment.displayName), attachmentDir)
         try {
             context.contentResolver.openInputStream(source)?.use { input -> copyBounded(input, file, MAX_DOCUMENT_BYTES) }

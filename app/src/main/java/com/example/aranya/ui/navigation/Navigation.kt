@@ -31,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import com.example.aranya.data.repository.AssistantRepository
+import com.example.aranya.data.repository.ModelRepository
 import com.example.aranya.data.repository.SafetyRepository
 import com.example.aranya.data.repository.SettingsRepository
 import com.example.aranya.data.repository.TravelPackRepository
@@ -61,6 +62,7 @@ fun AranyaApp(
     safetyRepository: SafetyRepository,
     assistantRepository: AssistantRepository,
     settingsRepository: SettingsRepository,
+    modelRepository: ModelRepository,
     modifier: Modifier = Modifier
 ) {
     var currentTab by remember { mutableIntStateOf(0) }
@@ -191,12 +193,16 @@ fun AranyaApp(
                             )
                             2 -> AssistantScreen(
                                 assistantRepository = assistantRepository,
-                                initialRegion = assistantRegion,
-                                pendingPrompt = assistantPendingPrompt,
-                                onConsumePendingPrompt = { assistantPendingPrompt = null },
                                 onNavigateToSettings = {
                                     screenStack.add(Screen.Settings)
-                                }
+                                },
+                                modelRepository = modelRepository,
+                                onNavigateToOfflineModels = {
+                                    screenStack.add(Screen.OfflineReadiness)
+                                },
+                                initialRegion = assistantRegion,
+                                pendingPrompt = assistantPendingPrompt,
+                                onConsumePendingPrompt = { assistantPendingPrompt = null }
                             )
                             3 -> SafetyScreen(
                                 safetyRepository = safetyRepository,
@@ -230,6 +236,7 @@ fun AranyaApp(
                     is Screen.OfflineReadiness -> {
                         OfflineReadinessScreen(
                             packRepository = packRepository,
+                            modelRepository = modelRepository,
                             onBackClick = {
                                 if (screenStack.size > 1) screenStack.removeAt(screenStack.size - 1)
                             },

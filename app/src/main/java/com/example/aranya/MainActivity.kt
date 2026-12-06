@@ -14,8 +14,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
-import com.example.aranya.data.repository.LiteRTAssistantRepository
 import com.example.aranya.data.repository.MockAssistantRepository
+import com.example.aranya.data.repository.MockModelRepository
 import com.example.aranya.data.repository.MockSafetyRepository
 import com.example.aranya.data.repository.MockSettingsRepository
 import com.example.aranya.data.repository.MockTravelPackRepository
@@ -24,23 +24,13 @@ import com.example.aranya.ui.theme.AranyaTheme
 
 class MainActivity : ComponentActivity() {
 
-    // Repositories initialized at activity level - backend ready for DI injection (Hilt/Koin)
-    // TODO: Connect to dependency injection container (e.g. Hilt @AndroidEntryPoint)
-    private val travelPackRepository = MockTravelPackRepository()
-    private val safetyRepository = MockSafetyRepository()
-    private val assistantRepository by lazy { LiteRTAssistantRepository(applicationContext) }
-    private val settingsRepository by lazy { MockSettingsRepository(applicationContext) }
-
-    override fun onDestroy() {
-        super.onDestroy()
-        assistantRepository.close()
-    }
+    private val app get() = application as AranyaApplication
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            val settings by settingsRepository.settings.collectAsState()
+            val settings by app.settingsRepository.settings.collectAsState()
             val darkTheme = when (settings.themeMode) {
                 "Dark" -> true
                 "Light" -> false
@@ -52,10 +42,11 @@ class MainActivity : ComponentActivity() {
                     color = MaterialTheme.colorScheme.background
                 ) {
                     AranyaApp(
-                        packRepository = travelPackRepository,
-                        safetyRepository = safetyRepository,
-                        assistantRepository = assistantRepository,
-                        settingsRepository = settingsRepository
+                        packRepository = app.travelPackRepository,
+                        safetyRepository = app.safetyRepository,
+                        assistantRepository = app.assistantRepository,
+                        settingsRepository = app.settingsRepository,
+                        modelRepository = app.modelRepository
                     )
                 }
             }
@@ -70,13 +61,15 @@ fun AranyaAppPreview() {
     val safetyRepository = remember { MockSafetyRepository() }
     val assistantRepository = remember { MockAssistantRepository() }
     val settingsRepository = remember { MockSettingsRepository() }
+    val modelRepository = remember { MockModelRepository() }
 
     AranyaTheme(darkTheme = false) {
         AranyaApp(
             packRepository = travelPackRepository,
             safetyRepository = safetyRepository,
             assistantRepository = assistantRepository,
-            settingsRepository = settingsRepository
+            settingsRepository = settingsRepository,
+            modelRepository = modelRepository
         )
     }
 }
@@ -88,13 +81,15 @@ fun AranyaAppDarkPreview() {
     val safetyRepository = remember { MockSafetyRepository() }
     val assistantRepository = remember { MockAssistantRepository() }
     val settingsRepository = remember { MockSettingsRepository() }
+    val modelRepository = remember { MockModelRepository() }
 
     AranyaTheme(darkTheme = true) {
         AranyaApp(
             packRepository = travelPackRepository,
             safetyRepository = safetyRepository,
             assistantRepository = assistantRepository,
-            settingsRepository = settingsRepository
+            settingsRepository = settingsRepository,
+            modelRepository = modelRepository
         )
     }
 }

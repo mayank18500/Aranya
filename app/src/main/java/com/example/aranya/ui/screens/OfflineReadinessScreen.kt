@@ -1,6 +1,11 @@
 package com.example.aranya.ui.screens
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -36,8 +41,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import com.example.aranya.data.model.CapabilityStatus
+import com.example.aranya.data.model.ModelInstallState
+import com.example.aranya.data.model.OnDeviceModelUiState
 import com.example.aranya.data.model.TravelPack
+import com.example.aranya.data.repository.DownloadTriggerResult
+import com.example.aranya.data.repository.ModelRepository
 import com.example.aranya.data.repository.TravelPackRepository
 import com.example.aranya.ui.components.AranyaIcons
 import com.example.aranya.ui.components.AranyaTopBar
@@ -45,10 +55,12 @@ import com.example.aranya.ui.components.CapabilityRow
 import com.example.aranya.ui.theme.aranyaColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 @Composable
 fun OfflineReadinessScreen(
     packRepository: TravelPackRepository,
+    modelRepository: ModelRepository,
     onBackClick: () -> Unit,
     onOpenPackDetail: (String) -> Unit,
     modifier: Modifier = Modifier
@@ -59,21 +71,85 @@ fun OfflineReadinessScreen(
 
     val packs by packRepository.travelPacks.collectAsState()
     val downloadProgressMap by packRepository.downloadProgress.collectAsState()
+    val aiModels by modelRepository.models.collectAsState()
+    val deviceFreeGb by modelRepository.deviceFreeGb.collectAsState()
 
     var packToRemove by remember { mutableStateOf<TravelPack?>(null) }
+    var modelToDelete by remember { mutableStateOf<OnDeviceModelUiState?>(null) }
+    var wifiConfirmModel by remember { mutableStateOf<OnDeviceModelUiState?>(null) }
     var verifyingPackId by remember { mutableStateOf<String?>(null) }
     var routingDownloaded by remember { mutableStateOf(false) }
 
     val downloadedPacks = packs.filter { it.isDownloaded }
     val availablePacks = packs.filter { !it.isDownloaded }
-    val totalUsedMb = downloadedPacks.sumOf { it.totalSelectedSizeMb }
-    val storageFraction = (totalUsedMb / 2048f).coerceIn(0.02f, 1f)
+    val packsUsedMb = downloadedPacks.sumOf { it.totalSelectedSizeMb }
+    val modelsUsedMb = aiModels
+        .filter { it.status == ModelInstallState.INSTALLED }
+        .sumOf { (it.installedBytes / (1024L * 1024L)).toInt() }
+    val totalUsedMb = packsUsedMb + modelsUsedMb
+    val totalCapacityMb = (totalUsedMb + (deviceFreeGb * 1024f)).coerceAtLeast(1024f)
+    val storageFraction = (totalUsedMb / totalCapacityMb).coerceIn(0.02f, 1f)
 
-    val capabilities = remember(routingDownloaded) {
+    val textModelReady = aiModels.any { !it.spec.isVision && it.status == ModelInstallState.INSTALLED }
+    val visionModelReady = aiModels.any { it.spec.isVision && it.status == ModelInstallState.INSTALLED }
+
+    val capabilities = remember(routingDownloaded, textModelReady, visionModelReady) {
         packRepository.getCapabilities("himalayas").map { cap ->
-            if (cap.id == "cap_5" && routingDownloaded) {
-                cap.copy(status = CapabilityStatus.READY, statusLabel = "Ready")
-            } else cap
+            when {
+                cap.id == "cap_5" && routingDownloaded ->
+                    cap.copy(status = CapabilityStatus.READY, statusLabel = "Ready")
+                cap.id == "cap_2" && textModelReady && visionModelReady ->
+                    cap.copy(status = CapabilityStatus.READY, statusLabel = "Text + Vision")
+                cap.id == "cap_2" && textModelReady ->
+                    cap.copy(status = CapabilityStatus.READY, statusLabel = "Text ready")
+                cap.id == "cap_2" && !textModelReady ->
+                    cap.copy(status = CapabilityStatus.NEEDS_DOWNLOAD, statusLabel = "Model needed")
+                else -> cap
+            }
+        }
+    }
+
+    var pendingDownloadRequest by remember { mutableStateOf<Pair<OnDeviceModelUiState, Boolean>?>(null) }
+    var askedNotificationPermission by remember { mutableStateOf(false) }
+
+    fun startDownloadNow(target: OnDeviceModelUiState, bypassWifi: Boolean) {
+        when (modelRepository.startDownload(target.spec.id, bypassWifiCheck = bypassWifi)) {
+            DownloadTriggerResult.STARTED -> Unit
+            DownloadTriggerResult.NEEDS_WIFI_CONFIRMATION -> {
+                wifiConfirmModel = target
+            }
+            DownloadTriggerResult.INSUFFICIENT_STORAGE -> {
+                Toast.makeText(
+                    context,
+                    "Not enough free device storage for ${target.spec.title}.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+            DownloadTriggerResult.ALREADY_DOWNLOADING -> Unit
+        }
+    }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { _ ->
+        val pending = pendingDownloadRequest
+        pendingDownloadRequest = null
+        if (pending != null) {
+            startDownloadNow(pending.first, pending.second)
+        }
+    }
+
+    fun triggerModelDownload(target: OnDeviceModelUiState, bypassWifi: Boolean) {
+        val shouldAskNotification = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !askedNotificationPermission &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        if (shouldAskNotification) {
+            askedNotificationPermission = true
+            pendingDownloadRequest = target to bypassWifi
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            startDownloadNow(target, bypassWifi)
         }
     }
 
@@ -103,12 +179,12 @@ fun OfflineReadinessScreen(
                 verticalAlignment = Alignment.Bottom
             ) {
                 Text(
-                    text = "$totalUsedMb MB used",
+                    text = "${formatMbOrGb(totalUsedMb)} used",
                     style = MaterialTheme.typography.headlineMedium,
                     color = MaterialTheme.aranyaColors.headingColor
                 )
                 Text(
-                    text = "12.4 GB available",
+                    text = String.format(Locale.US, "%.1f GB available", deviceFreeGb),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -125,10 +201,179 @@ fun OfflineReadinessScreen(
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = "Regional knowledge, trail maps, and safety guides are saved locally on your device.",
+                text = "Regional guides ($packsUsedMb MB) and on-device AI models (${formatMbOrGb(modelsUsedMb)}) are saved locally.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+
+            Spacer(modifier = Modifier.height(28.dp))
+
+            // On-device AI models section
+            Text(
+                text = "ON-DEVICE AI MODELS",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.aranyaColors.textMuted
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "Download directly inside Aranya for offline answers, document reading, and photo understanding.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            HorizontalDivider(color = MaterialTheme.aranyaColors.divider)
+
+            aiModels.forEach { modelState ->
+                val displayTotal = if (modelState.totalBytes > 0L) {
+                    modelState.totalBytes
+                } else {
+                    modelState.spec.approxSizeMb.toLong() * 1024L * 1024L
+                }
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 14.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = modelState.spec.title,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.aranyaColors.headingColor
+                            )
+                            Text(
+                                text = modelState.spec.subtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(modifier = Modifier.height(3.dp))
+                            when (modelState.status) {
+                                ModelInstallState.INSTALLED -> {
+                                    Text(
+                                        text = "Installed · ${formatBytes(modelState.installedBytes)} · Ready offline",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.aranyaColors.success
+                                    )
+                                }
+                                ModelInstallState.DOWNLOADING -> {
+                                    Text(
+                                        text = "Downloading · ${formatBytes(modelState.downloadedBytes)} / ${formatBytes(displayTotal)}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                                ModelInstallState.ERROR -> {
+                                    Text(
+                                        text = modelState.errorMessage ?: "Download failed. Tap Retry.",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.aranyaColors.danger
+                                    )
+                                }
+                                ModelInstallState.NOT_INSTALLED -> {
+                                    Text(
+                                        text = "Not installed · ~${formatMbOrGb(modelState.spec.approxSizeMb)}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.aranyaColors.textMuted
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.width(8.dp))
+
+                        when (modelState.status) {
+                            ModelInstallState.INSTALLED -> {
+                                TextButton(onClick = { modelToDelete = modelState }) {
+                                    Text(
+                                        text = "Delete",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.aranyaColors.danger
+                                    )
+                                }
+                            }
+                            ModelInstallState.DOWNLOADING -> {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = "${(modelState.progress * 100).toInt()}%",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    TextButton(
+                                        onClick = { modelRepository.cancelDownload(modelState.spec.id) }
+                                    ) {
+                                        Text(
+                                            text = "Cancel",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+                            ModelInstallState.ERROR -> {
+                                TextButton(
+                                    onClick = { triggerModelDownload(modelState, bypassWifi = false) }
+                                ) {
+                                    Text(
+                                        text = "Retry",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            }
+                            ModelInstallState.NOT_INSTALLED -> {
+                                Row(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable { triggerModelDownload(modelState, bypassWifi = false) }
+                                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = AranyaIcons.Download,
+                                        contentDescription = "Download ${modelState.spec.title}",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = "Download",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (modelState.status == ModelInstallState.DOWNLOADING) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        LinearProgressIndicator(
+                            progress = { modelState.progress },
+                            color = MaterialTheme.colorScheme.primary,
+                            trackColor = MaterialTheme.aranyaColors.sandTint,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "Downloading in background — you can switch to other apps.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.aranyaColors.textMuted
+                        )
+                    }
+                }
+                HorizontalDivider(color = MaterialTheme.aranyaColors.divider)
+            }
 
             Spacer(modifier = Modifier.height(28.dp))
 
@@ -408,5 +653,109 @@ fun OfflineReadinessScreen(
                 }
             }
         )
+    }
+
+    modelToDelete?.let { target ->
+        AlertDialog(
+            onDismissRequest = { modelToDelete = null },
+            containerColor = MaterialTheme.colorScheme.surface,
+            titleContentColor = MaterialTheme.aranyaColors.headingColor,
+            textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            title = {
+                Text(
+                    text = "Delete ${target.spec.title}?",
+                    style = MaterialTheme.typography.headlineMedium
+                )
+            },
+            text = {
+                Text(
+                    text = "${target.spec.subtitle} will be unavailable offline until downloaded again. This frees ${formatBytes(target.installedBytes)}.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        coroutineScope.launch {
+                            val deleted = modelRepository.deleteModel(target.spec.id)
+                            modelToDelete = null
+                            Toast.makeText(
+                                context,
+                                if (deleted) "${target.spec.title} deleted." else "Could not delete ${target.spec.title}.",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }
+                ) {
+                    Text(
+                        text = "Delete",
+                        color = MaterialTheme.aranyaColors.danger,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { modelToDelete = null }) {
+                    Text("Cancel", color = MaterialTheme.colorScheme.onSurface)
+                }
+            }
+        )
+    }
+
+    wifiConfirmModel?.let { target ->
+        AlertDialog(
+            onDismissRequest = { wifiConfirmModel = null },
+            containerColor = MaterialTheme.colorScheme.surface,
+            titleContentColor = MaterialTheme.aranyaColors.headingColor,
+            textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            title = {
+                Text(
+                    text = "Download on mobile data?",
+                    style = MaterialTheme.typography.headlineMedium
+                )
+            },
+            text = {
+                Text(
+                    text = "Wi-Fi-only downloads are enabled in Settings. ${target.spec.title} is about ${formatMbOrGb(target.spec.approxSizeMb)}.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        wifiConfirmModel = null
+                        triggerModelDownload(target, bypassWifi = true)
+                    }
+                ) {
+                    Text(
+                        text = "Download anyway",
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { wifiConfirmModel = null }) {
+                    Text("Cancel", color = MaterialTheme.colorScheme.onSurface)
+                }
+            }
+        )
+    }
+}
+
+private fun formatMbOrGb(mb: Int): String {
+    return if (mb >= 1024) {
+        String.format(Locale.US, "%.1f GB", mb / 1024f)
+    } else {
+        "$mb MB"
+    }
+}
+
+private fun formatBytes(bytes: Long): String {
+    val mb = bytes / (1024.0 * 1024.0)
+    return if (mb >= 1024.0) {
+        String.format(Locale.US, "%.2f GB", mb / 1024.0)
+    } else {
+        String.format(Locale.US, "%.0f MB", mb)
     }
 }

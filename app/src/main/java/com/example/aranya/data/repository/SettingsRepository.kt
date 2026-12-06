@@ -2,6 +2,7 @@ package com.example.aranya.data.repository
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.os.StatFs
 import androidx.core.content.edit
 import com.example.aranya.data.model.UserSettings
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,7 +32,7 @@ class MockSettingsRepository(context: Context? = null) : SettingsRepository {
             downloadPreference = prefs?.getString(KEY_DOWNLOAD_PREF, "Ask before large downloads")
                 ?: "Ask before large downloads",
             storageUsedMb = 308,
-            deviceFreeGb = 12.4f,
+            deviceFreeGb = readDeviceFreeGb(context),
             locationPermissionEnabled = prefs?.getBoolean(KEY_LOCATION_ENABLED, false) ?: false,
             themeMode = prefs?.getString(KEY_THEME_MODE, DEFAULT_THEME_MODE) ?: DEFAULT_THEME_MODE
         )
@@ -76,5 +77,15 @@ class MockSettingsRepository(context: Context? = null) : SettingsRepository {
         const val KEY_LOCATION_ENABLED = "location_permission_enabled"
         const val KEY_THEME_MODE = "theme_mode"
         const val DEFAULT_THEME_MODE = "System default"
+
+        fun readDeviceFreeGb(context: Context?): Float {
+            if (context == null) return 12.4f
+            return try {
+                val bytes = StatFs(context.filesDir.path).availableBytes
+                ((bytes / (1024f * 1024f * 1024f)) * 10f).toInt() / 10f
+            } catch (_: Exception) {
+                12.4f
+            }
+        }
     }
 }

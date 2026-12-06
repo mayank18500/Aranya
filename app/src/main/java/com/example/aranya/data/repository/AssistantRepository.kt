@@ -37,6 +37,8 @@ interface AssistantRepository {
     }
     fun stopGeneration()
     fun clearChat()
+    suspend fun reloadModels() {}
+    suspend fun releaseModelForDeletion(isVision: Boolean) {}
 }
 
 class MockAssistantRepository : AssistantRepository {
