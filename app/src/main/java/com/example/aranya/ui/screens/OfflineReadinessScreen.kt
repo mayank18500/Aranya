@@ -63,7 +63,9 @@ fun OfflineReadinessScreen(
     modelRepository: ModelRepository,
     onBackClick: () -> Unit,
     onOpenPackDetail: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onOpenDownloadManager: (() -> Unit)? = null,
+    onOpenOfflineMaps: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -206,14 +208,44 @@ fun OfflineReadinessScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            Spacer(modifier = Modifier.height(28.dp))
+            if (onOpenOfflineMaps != null) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = "Manage offline map regions & routing graphs →",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable(onClick = onOpenOfflineMaps)
+                        .padding(vertical = 4.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
 
             // On-device AI models section
-            Text(
-                text = "ON-DEVICE AI MODELS",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.aranyaColors.textMuted
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "ON-DEVICE AI MODELS",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.aranyaColors.textMuted
+                )
+                if (onOpenDownloadManager != null) {
+                    Text(
+                        text = "Download manager →",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .clickable(onClick = onOpenDownloadManager)
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
+            }
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = "Download directly inside Aranya for offline answers, document reading, and photo understanding.",
@@ -255,14 +287,42 @@ fun OfflineReadinessScreen(
                             when (modelState.status) {
                                 ModelInstallState.INSTALLED -> {
                                     Text(
-                                        text = "Installed · ${formatBytes(modelState.installedBytes)} · Ready offline",
+                                        text = "Model ready · ${formatBytes(modelState.installedBytes)} · Offline",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.aranyaColors.success
+                                    )
+                                }
+                                ModelInstallState.PREPARING -> {
+                                    Text(
+                                        text = "Preparing download...",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary
                                     )
                                 }
                                 ModelInstallState.DOWNLOADING -> {
                                     Text(
                                         text = "Downloading · ${formatBytes(modelState.downloadedBytes)} / ${formatBytes(displayTotal)}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                                ModelInstallState.PAUSED -> {
+                                    Text(
+                                        text = "Download paused · ${formatBytes(modelState.downloadedBytes)} / ${formatBytes(displayTotal)}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.aranyaColors.warning
+                                    )
+                                }
+                                ModelInstallState.VERIFYING -> {
+                                    Text(
+                                        text = "Verifying model file...",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                                ModelInstallState.INITIALIZING -> {
+                                    Text(
+                                        text = "Initializing model on LiteRT-LM...",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.primary
                                     )
@@ -296,14 +356,32 @@ fun OfflineReadinessScreen(
                                     )
                                 }
                             }
+                            ModelInstallState.PREPARING,
                             ModelInstallState.DOWNLOADING -> {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = "${(modelState.progress * 100).toInt()}%",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
+                                    if (modelState.status == ModelInstallState.DOWNLOADING) {
+                                        Text(
+                                            text = "${(modelState.progress * 100).toInt()}%",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    } else {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(14.dp),
+                                            color = MaterialTheme.colorScheme.primary,
+                                            strokeWidth = 2.dp
+                                        )
+                                    }
+                                    TextButton(
+                                        onClick = { modelRepository.pauseDownload(modelState.spec.id) }
+                                    ) {
+                                        Text(
+                                            text = "Pause",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
                                     TextButton(
                                         onClick = { modelRepository.cancelDownload(modelState.spec.id) }
                                     ) {
@@ -314,6 +392,37 @@ fun OfflineReadinessScreen(
                                         )
                                     }
                                 }
+                            }
+                            ModelInstallState.PAUSED -> {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    TextButton(
+                                        onClick = { triggerModelDownload(modelState, bypassWifi = false) }
+                                    ) {
+                                        Text(
+                                            text = "Resume",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                    TextButton(
+                                        onClick = { modelRepository.cancelDownload(modelState.spec.id) }
+                                    ) {
+                                        Text(
+                                            text = "Cancel",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+                            ModelInstallState.VERIFYING,
+                            ModelInstallState.INITIALIZING -> {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    color = MaterialTheme.colorScheme.primary,
+                                    strokeWidth = 2.dp
+                                )
                             }
                             ModelInstallState.ERROR -> {
                                 TextButton(
@@ -353,20 +462,43 @@ fun OfflineReadinessScreen(
                         }
                     }
 
-                    if (modelState.status == ModelInstallState.DOWNLOADING) {
+                    if (modelState.status.isActiveTransfer || modelState.status == ModelInstallState.PAUSED) {
                         Spacer(modifier = Modifier.height(10.dp))
-                        LinearProgressIndicator(
-                            progress = { modelState.progress },
-                            color = MaterialTheme.colorScheme.primary,
-                            trackColor = MaterialTheme.aranyaColors.sandTint,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(4.dp)
-                                .clip(RoundedCornerShape(2.dp))
-                        )
+                        if (modelState.status == ModelInstallState.PREPARING ||
+                            modelState.status == ModelInstallState.VERIFYING ||
+                            modelState.status == ModelInstallState.INITIALIZING
+                        ) {
+                            LinearProgressIndicator(
+                                color = MaterialTheme.colorScheme.primary,
+                                trackColor = MaterialTheme.aranyaColors.sandTint,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(4.dp)
+                                    .clip(RoundedCornerShape(2.dp))
+                            )
+                        } else {
+                            LinearProgressIndicator(
+                                progress = { modelState.progress },
+                                color = if (modelState.status == ModelInstallState.PAUSED) {
+                                    MaterialTheme.aranyaColors.warning
+                                } else {
+                                    MaterialTheme.colorScheme.primary
+                                },
+                                trackColor = MaterialTheme.aranyaColors.sandTint,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(4.dp)
+                                    .clip(RoundedCornerShape(2.dp))
+                            )
+                        }
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = "Downloading in background — you can switch to other apps.",
+                            text = when (modelState.status) {
+                                ModelInstallState.PAUSED -> "Paused — tap Resume anytime to continue."
+                                ModelInstallState.VERIFYING -> "Verifying integrity before marking ready."
+                                ModelInstallState.INITIALIZING -> "Loading model into LiteRT-LM runtime."
+                                else -> "Downloading in background — you can switch to other apps."
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.aranyaColors.textMuted
                         )

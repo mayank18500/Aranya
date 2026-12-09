@@ -133,14 +133,25 @@ data class OnDeviceModelSpec(
     val downloadUrl: String,
     val approxSizeMb: Int,
     val minValidBytes: Long,
-    val isVision: Boolean
+    val isVision: Boolean,
+    val minRamGb: Float = 3.0f,
+    val recommendedRamGb: Float = 4.0f,
+    val estimatedStorageMb: Int = approxSizeMb + 140,
+    val tierLabel: String = "Essential"
 )
 
 enum class ModelInstallState {
     NOT_INSTALLED,
+    PREPARING,
     DOWNLOADING,
+    PAUSED,
+    VERIFYING,
+    INITIALIZING,
     INSTALLED,
-    ERROR
+    ERROR;
+
+    val isActiveTransfer: Boolean
+        get() = this == PREPARING || this == DOWNLOADING || this == VERIFYING || this == INITIALIZING
 }
 
 data class OnDeviceModelUiState(

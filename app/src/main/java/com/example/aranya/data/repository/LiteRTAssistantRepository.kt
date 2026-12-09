@@ -35,7 +35,9 @@ import kotlin.coroutines.cancellation.CancellationException
 
 class LiteRTAssistantRepository(
     private val context: Context,
-    private val fallbackRepository: AssistantRepository = MockAssistantRepository()
+    private val fallbackRepository: AssistantRepository = MockAssistantRepository(),
+    private val settingsRepository: SettingsRepository? = null,
+    private val onboardingRepository: OnboardingRepository? = null
 ) : AssistantRepository {
 
     private val executor = Executors.newSingleThreadExecutor()
@@ -118,12 +120,35 @@ class LiteRTAssistantRepository(
         }
     }
 
+    private fun buildSystemInstruction(): String {
+        val language = settingsRepository?.settings?.value?.selectedLanguage
+            ?: onboardingRepository?.state?.value?.selectedLanguage
+            ?: "English"
+        val prefs = onboardingRepository?.state?.value?.travellerPreferences
+        val parts = mutableListOf(
+            "You are Aranya, an expert on-device offline travel and wilderness assistant. " +
+                "Provide concise, accurate, and safety-first travel guidance.",
+            "Default response language: $language. Respond naturally in $language unless the traveler asks in another language."
+        )
+        if (prefs != null && !prefs.skipped && prefs.hasAnyPreference) {
+            val profileHints = buildList {
+                prefs.travellerType?.let { add("Traveller type: ${it.label}") }
+                if (prefs.interests.isNotEmpty()) {
+                    add("Interests: ${prefs.interests.joinToString(", ") { it.label }}")
+                }
+                prefs.travelStyle?.let { add("Travel style: ${it.label}") }
+                prefs.travelPace?.let { add("Pace: ${it.label}") }
+            }
+            if (profileHints.isNotEmpty()) {
+                parts += "Personalize suggestions for this traveler (${profileHints.joinToString("; ")})."
+            }
+        }
+        return parts.joinToString("\n")
+    }
+
     private fun createConversationConfig(vision: Boolean): ConversationConfig {
         return ConversationConfig(
-            systemInstruction = Contents.of(
-                "You are Aranya, an expert on-device offline travel and wilderness assistant. " +
-                    "Provide concise, accurate, and safety-first travel guidance."
-            ),
+            systemInstruction = Contents.of(buildSystemInstruction()),
             samplerConfig = SamplerConfig(
                 topK = 20,
                 topP = 0.9,
@@ -349,12 +374,42 @@ class LiteRTAssistantRepository(
                 "Tip: Always carry emergency hydration tablets and confirm route checkpoints before setting off."
     }
 
-    override suspend fun reloadModels() {
-        withContext(singleThreadDispatcher) {
+    override suspend fun reloadModels(): Boolean {
+        return withContext(singleThreadDispatcher) {
             mutex.withLock {
                 if (engine == null || !_isModelLoaded.value) {
                     initEngineIfAvailableLocked()
                 }
+                _isModelLoaded.value
+            }
+        }
+    }
+
+    override suspend fun verifyAndLoadModel(isVision: Boolean): Boolean {
+        return withContext(singleThreadDispatcher) {
+            mutex.withLock {
+                val modelFile = if (isVision) findVisionModelFile() else findTextModelFile()
+                if (modelFile == null) return@withLock false
+                if (engine != null && _isModelLoaded.value && activeVisionMode == isVision && activeModelFile?.absolutePath == modelFile.absolutePath) {
+                    return@withLock true
+                }
+                safeRelease()
+                _modelStatus.value = AssistantModelStatus(
+                    ModelStatusType.INITIALIZING,
+                    "Verifying ${displayModelName(modelFile.name)}..."
+                )
+                var loaded = tryInitWithBackend(modelFile, Backend.GPU(), isVision)
+                if (!loaded) {
+                    val threads = (Runtime.getRuntime().availableProcessors() - 2).coerceAtLeast(2)
+                    loaded = tryInitWithBackend(modelFile, Backend.CPU(threadCount = threads), isVision)
+                }
+                _isModelLoaded.value = loaded
+                _modelStatus.value = if (loaded) {
+                    AssistantModelStatus(ModelStatusType.READY, "Offline · ${displayModelName(modelFile.name)}")
+                } else {
+                    AssistantModelStatus(ModelStatusType.FALLBACK, "Offline · Field Guide")
+                }
+                loaded
             }
         }
     }

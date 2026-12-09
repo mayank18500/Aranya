@@ -48,7 +48,11 @@ object AranyaModelCatalog {
             downloadUrl = "https://huggingface.co/litert-community/Qwen3-0.6B/resolve/main/Qwen3-0.6B.litertlm",
             approxSizeMb = 585,
             minValidBytes = 400L * 1024L * 1024L,
-            isVision = false
+            isVision = false,
+            minRamGb = 2.5f,
+            recommendedRamGb = 4.0f,
+            estimatedStorageMb = 720,
+            tierLabel = "Essential"
         ),
         OnDeviceModelSpec(
             id = VISION_MODEL_ID,
@@ -59,7 +63,11 @@ object AranyaModelCatalog {
             downloadUrl = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm",
             approxSizeMb = 2600,
             minValidBytes = 1500L * 1024L * 1024L,
-            isVision = true
+            isVision = true,
+            minRamGb = 5.5f,
+            recommendedRamGb = 8.0f,
+            estimatedStorageMb = 2950,
+            tierLabel = "Balanced"
         )
     )
 }
@@ -69,6 +77,7 @@ interface ModelRepository {
     val deviceFreeGb: StateFlow<Float>
     fun refresh()
     fun startDownload(modelId: String, bypassWifiCheck: Boolean = false): DownloadTriggerResult
+    fun pauseDownload(modelId: String)
     fun cancelDownload(modelId: String)
     suspend fun deleteModel(modelId: String): Boolean
 }
@@ -76,12 +85,13 @@ interface ModelRepository {
 class LocalModelRepository(
     private val context: Context,
     private val settingsRepository: SettingsRepository,
-    private val onModelInstalled: suspend (isVision: Boolean) -> Unit = {},
+    private val onModelInstalled: suspend (isVision: Boolean) -> Boolean = { true },
     private val onBeforeModelDeleted: suspend (isVision: Boolean) -> Unit = {}
 ) : ModelRepository {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val activeJobs = ConcurrentHashMap<String, Job>()
+    private val pausedIds = ConcurrentHashMap.newKeySet<String>()
 
     private val _models = MutableStateFlow(
         AranyaModelCatalog.specs.map { OnDeviceModelUiState(spec = it) }
@@ -108,15 +118,29 @@ class LocalModelRepository(
                             spec = current.spec,
                             status = ModelInstallState.INSTALLED,
                             installedBytes = installed.length(),
+                            downloadedBytes = installed.length(),
+                            totalBytes = installed.length(),
                             fileNameOnDisk = installed.name
                         )
-                    } else if (current.status == ModelInstallState.ERROR) {
-                        current
                     } else {
-                        OnDeviceModelUiState(
-                            spec = current.spec,
-                            status = ModelInstallState.NOT_INSTALLED
-                        )
+                        val partFile = File(context.filesDir, "${current.spec.fileName}.part")
+                        if (partFile.exists() && partFile.length() > 0L) {
+                            val approxTotal = current.spec.approxSizeMb.toLong() * 1024L * 1024L
+                            OnDeviceModelUiState(
+                                spec = current.spec,
+                                status = if (current.status == ModelInstallState.ERROR) ModelInstallState.ERROR else ModelInstallState.PAUSED,
+                                downloadedBytes = partFile.length(),
+                                totalBytes = maxOf(current.totalBytes, approxTotal),
+                                errorMessage = current.errorMessage
+                            )
+                        } else if (current.status == ModelInstallState.ERROR) {
+                            current
+                        } else {
+                            OnDeviceModelUiState(
+                                spec = current.spec,
+                                status = ModelInstallState.NOT_INSTALLED
+                            )
+                        }
                     }
                 }
             }
@@ -162,6 +186,7 @@ class LocalModelRepository(
             return DownloadTriggerResult.INSUFFICIENT_STORAGE
         }
 
+        pausedIds.remove(modelId)
         val job = scope.launch {
             runDownload(spec)
         }
@@ -170,7 +195,25 @@ class LocalModelRepository(
         return DownloadTriggerResult.STARTED
     }
 
+    override fun pauseDownload(modelId: String) {
+        pausedIds.add(modelId)
+        activeJobs.remove(modelId)?.cancel()
+        val spec = AranyaModelCatalog.specs.firstOrNull { it.id == modelId } ?: return
+        val partFile = File(context.filesDir, "${spec.fileName}.part")
+        val existingBytes = if (partFile.exists()) partFile.length() else 0L
+        val approxTotal = spec.approxSizeMb.toLong() * 1024L * 1024L
+        updateModelState(modelId) {
+            it.copy(
+                status = if (existingBytes > 0L) ModelInstallState.PAUSED else ModelInstallState.NOT_INSTALLED,
+                downloadedBytes = existingBytes,
+                totalBytes = maxOf(it.totalBytes, approxTotal),
+                errorMessage = null
+            )
+        }
+    }
+
     override fun cancelDownload(modelId: String) {
+        pausedIds.remove(modelId)
         val job = activeJobs.remove(modelId)
         job?.cancel()
         val spec = AranyaModelCatalog.specs.firstOrNull { it.id == modelId }
@@ -231,7 +274,7 @@ class LocalModelRepository(
             val existingPart = if (partFile.exists()) partFile.length() else 0L
             updateModelState(modelId) {
                 it.copy(
-                    status = ModelInstallState.DOWNLOADING,
+                    status = ModelInstallState.PREPARING,
                     downloadedBytes = existingPart,
                     totalBytes = fallbackTotalBytes,
                     errorMessage = null
@@ -303,7 +346,15 @@ class LocalModelRepository(
             conn.disconnect()
 
             if (!currentCoroutineContext().isActive) {
-                throw CancellationException("Download cancelled")
+                throw CancellationException("Download paused or cancelled")
+            }
+
+            updateModelState(modelId) {
+                it.copy(
+                    status = ModelInstallState.VERIFYING,
+                    downloadedBytes = partFile.length(),
+                    totalBytes = displayTotalBytes
+                )
             }
 
             val actualBytes = partFile.length()
@@ -312,7 +363,7 @@ class LocalModelRepository(
             }
             if (actualBytes < spec.minValidBytes) {
                 partFile.delete()
-                throw IOException("Downloaded file was incomplete or invalid. Please retry.")
+                throw IOException("Downloaded file failed size verification. Please retry.")
             }
 
             if (finalFile.exists()) {
@@ -323,7 +374,21 @@ class LocalModelRepository(
                 partFile.delete()
             }
 
-            onModelInstalled(spec.isVision)
+            updateModelState(modelId) {
+                it.copy(
+                    status = ModelInstallState.INITIALIZING,
+                    installedBytes = finalFile.length(),
+                    downloadedBytes = finalFile.length(),
+                    totalBytes = finalFile.length(),
+                    fileNameOnDisk = finalFile.name
+                )
+            }
+
+            val initialized = onModelInstalled(spec.isVision)
+            if (!initialized) {
+                throw IOException("${spec.title} downloaded, but failed to initialize on this device's LiteRT-LM runtime.")
+            }
+
             _deviceFreeGb.value = readDeviceFreeGb()
             updateModelState(modelId) {
                 OnDeviceModelUiState(
@@ -336,12 +401,24 @@ class LocalModelRepository(
                 )
             }
         } catch (e: CancellationException) {
-            partFile.delete()
-            updateModelState(modelId) {
-                OnDeviceModelUiState(
-                    spec = spec,
-                    status = ModelInstallState.NOT_INSTALLED
-                )
+            if (pausedIds.remove(modelId)) {
+                val keptBytes = if (partFile.exists()) partFile.length() else 0L
+                updateModelState(modelId) {
+                    it.copy(
+                        status = if (keptBytes > 0L) ModelInstallState.PAUSED else ModelInstallState.NOT_INSTALLED,
+                        downloadedBytes = keptBytes,
+                        totalBytes = maxOf(it.totalBytes, fallbackTotalBytes),
+                        errorMessage = null
+                    )
+                }
+            } else {
+                partFile.delete()
+                updateModelState(modelId) {
+                    OnDeviceModelUiState(
+                        spec = spec,
+                        status = ModelInstallState.NOT_INSTALLED
+                    )
+                }
             }
             throw e
         } catch (e: Exception) {
@@ -496,6 +573,8 @@ class MockModelRepository(
         }
         return DownloadTriggerResult.STARTED
     }
+
+    override fun pauseDownload(modelId: String) = Unit
 
     override fun cancelDownload(modelId: String) = Unit
 

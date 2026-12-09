@@ -470,7 +470,10 @@ fun AssistantScreen(
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 HorizontalDivider(color = MaterialTheme.aranyaColors.divider)
-                if (conversation.isNotEmpty() && textModelState?.status == ModelInstallState.DOWNLOADING) {
+                if (conversation.isNotEmpty() &&
+                    textModelState != null &&
+                    (textModelState.status.isActiveTransfer || textModelState.status == ModelInstallState.PAUSED)
+                ) {
                     val activeDownload = textModelState
                     Column(
                         modifier = Modifier
@@ -482,11 +485,40 @@ fun AssistantScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            val stageLabel = when (activeDownload.status) {
+                                ModelInstallState.PREPARING -> "Preparing ${activeDownload.spec.title}..."
+                                ModelInstallState.PAUSED -> "Paused ${activeDownload.spec.title} · ${(activeDownload.progress * 100).toInt()}%"
+                                ModelInstallState.VERIFYING -> "Verifying ${activeDownload.spec.title}..."
+                                ModelInstallState.INITIALIZING -> "Initializing ${activeDownload.spec.title}..."
+                                else -> "Downloading ${activeDownload.spec.title} · ${(activeDownload.progress * 100).toInt()}%"
+                            }
                             Text(
-                                text = "Downloading ${activeDownload.spec.title} · ${(activeDownload.progress * 100).toInt()}%",
+                                text = stageLabel,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.weight(1f)
                             )
+                            if (activeDownload.status == ModelInstallState.PAUSED) {
+                                Text(
+                                    text = "Resume",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .clickable { triggerModelDownload(activeDownload, bypassWifi = false) }
+                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            } else if (activeDownload.status == ModelInstallState.DOWNLOADING) {
+                                Text(
+                                    text = "Pause",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .clickable { modelRepository?.pauseDownload(activeDownload.spec.id) }
+                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
                             Text(
                                 text = "Cancel",
                                 style = MaterialTheme.typography.labelSmall,
@@ -498,15 +530,29 @@ fun AssistantScreen(
                             )
                         }
                         Spacer(modifier = Modifier.height(4.dp))
-                        LinearProgressIndicator(
-                            progress = { activeDownload.progress },
-                            color = MaterialTheme.colorScheme.primary,
-                            trackColor = MaterialTheme.aranyaColors.sandTint,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(3.dp)
-                                .clip(RoundedCornerShape(2.dp))
-                        )
+                        if (activeDownload.status == ModelInstallState.PREPARING ||
+                            activeDownload.status == ModelInstallState.VERIFYING ||
+                            activeDownload.status == ModelInstallState.INITIALIZING
+                        ) {
+                            LinearProgressIndicator(
+                                color = MaterialTheme.colorScheme.primary,
+                                trackColor = MaterialTheme.aranyaColors.sandTint,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(3.dp)
+                                    .clip(RoundedCornerShape(2.dp))
+                            )
+                        } else {
+                            LinearProgressIndicator(
+                                progress = { activeDownload.progress },
+                                color = MaterialTheme.colorScheme.primary,
+                                trackColor = MaterialTheme.aranyaColors.sandTint,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(3.dp)
+                                    .clip(RoundedCornerShape(2.dp))
+                            )
+                        }
                     }
                 }
                 if (isProcessing && conversation.lastOrNull()?.sender != MessageSender.USER) {
@@ -638,6 +684,8 @@ fun AssistantScreen(
         } else {
             visionModelState.spec.approxSizeMb.toLong() * 1024L * 1024L
         }
+        val inTransferOrPaused =
+            visionModelState.status.isActiveTransfer || visionModelState.status == ModelInstallState.PAUSED
         AlertDialog(
             onDismissRequest = { showVisionModelDialog = false },
             containerColor = MaterialTheme.colorScheme.surface,
@@ -645,31 +693,53 @@ fun AssistantScreen(
             textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             title = {
                 Text(
-                    text = if (visionModelState.status == ModelInstallState.DOWNLOADING) {
-                        "Downloading ${visionModelState.spec.title}"
-                    } else {
-                        "Vision model required"
+                    text = when (visionModelState.status) {
+                        ModelInstallState.PREPARING -> "Preparing ${visionModelState.spec.title}"
+                        ModelInstallState.DOWNLOADING -> "Downloading ${visionModelState.spec.title}"
+                        ModelInstallState.PAUSED -> "${visionModelState.spec.title} paused"
+                        ModelInstallState.VERIFYING -> "Verifying ${visionModelState.spec.title}"
+                        ModelInstallState.INITIALIZING -> "Initializing ${visionModelState.spec.title}"
+                        else -> "Vision model required"
                     },
                     style = MaterialTheme.typography.headlineMedium
                 )
             },
             text = {
                 Column {
-                    if (visionModelState.status == ModelInstallState.DOWNLOADING) {
+                    if (inTransferOrPaused) {
                         Text(
-                            text = "${formatModelBytes(visionModelState.downloadedBytes)} / ${formatModelBytes(displayTotal)} (${(visionModelState.progress * 100).toInt()}%)",
+                            text = when (visionModelState.status) {
+                                ModelInstallState.PREPARING -> "Connecting to model repository..."
+                                ModelInstallState.VERIFYING -> "Verifying downloaded model file..."
+                                ModelInstallState.INITIALIZING -> "Loading model into LiteRT-LM runtime..."
+                                ModelInstallState.PAUSED -> "Paused at ${formatModelBytes(visionModelState.downloadedBytes)} / ${formatModelBytes(displayTotal)} (${(visionModelState.progress * 100).toInt()}%)"
+                                else -> "${formatModelBytes(visionModelState.downloadedBytes)} / ${formatModelBytes(displayTotal)} (${(visionModelState.progress * 100).toInt()}%)"
+                            },
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Spacer(modifier = Modifier.height(10.dp))
-                        LinearProgressIndicator(
-                            progress = { visionModelState.progress },
-                            color = MaterialTheme.colorScheme.primary,
-                            trackColor = MaterialTheme.aranyaColors.sandTint,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(5.dp)
-                                .clip(RoundedCornerShape(3.dp))
-                        )
+                        if (visionModelState.status == ModelInstallState.DOWNLOADING ||
+                            visionModelState.status == ModelInstallState.PAUSED
+                        ) {
+                            LinearProgressIndicator(
+                                progress = { visionModelState.progress },
+                                color = MaterialTheme.colorScheme.primary,
+                                trackColor = MaterialTheme.aranyaColors.sandTint,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(5.dp)
+                                    .clip(RoundedCornerShape(3.dp))
+                            )
+                        } else {
+                            LinearProgressIndicator(
+                                color = MaterialTheme.colorScheme.primary,
+                                trackColor = MaterialTheme.aranyaColors.sandTint,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(5.dp)
+                                    .clip(RoundedCornerShape(3.dp))
+                            )
+                        }
                     } else {
                         Text(
                             text = "Camera and photo questions run offline with ${visionModelState.spec.title} (~2.6 GB). Download it to your device to inspect trail photos.",
@@ -687,30 +757,42 @@ fun AssistantScreen(
                 }
             },
             confirmButton = {
-                if (visionModelState.status == ModelInstallState.DOWNLOADING) {
-                    TextButton(onClick = { showVisionModelDialog = false }) {
-                        Text("Hide", color = MaterialTheme.colorScheme.primary)
-                    }
-                } else {
-                    TextButton(
-                        onClick = {
-                            triggerModelDownload(visionModelState, bypassWifi = false)
+                when {
+                    visionModelState.status == ModelInstallState.PAUSED -> {
+                        TextButton(
+                            onClick = { triggerModelDownload(visionModelState, bypassWifi = false) }
+                        ) {
+                            Text(
+                                text = "Resume",
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.SemiBold
+                            )
                         }
-                    ) {
-                        Text(
-                            text = if (visionModelState.status == ModelInstallState.ERROR) {
-                                "Retry (~2.6 GB)"
-                            } else {
-                                "Download (~2.6 GB)"
-                            },
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.SemiBold
-                        )
+                    }
+                    visionModelState.status.isActiveTransfer -> {
+                        TextButton(onClick = { showVisionModelDialog = false }) {
+                            Text("Hide", color = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                    else -> {
+                        TextButton(
+                            onClick = { triggerModelDownload(visionModelState, bypassWifi = false) }
+                        ) {
+                            Text(
+                                text = if (visionModelState.status == ModelInstallState.ERROR) {
+                                    "Retry (~2.6 GB)"
+                                } else {
+                                    "Download (~2.6 GB)"
+                                },
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
                     }
                 }
             },
             dismissButton = {
-                if (visionModelState.status == ModelInstallState.DOWNLOADING) {
+                if (inTransferOrPaused) {
                     TextButton(
                         onClick = {
                             modelRepository?.cancelDownload(visionModelState.spec.id)
@@ -857,6 +939,28 @@ private fun InlineTextModelSetupCard(
             )
             Spacer(modifier = Modifier.height(3.dp))
             when (modelState.status) {
+                ModelInstallState.PREPARING,
+                ModelInstallState.VERIFYING,
+                ModelInstallState.INITIALIZING -> {
+                    Text(
+                        text = when (modelState.status) {
+                            ModelInstallState.PREPARING -> "Preparing download..."
+                            ModelInstallState.VERIFYING -> "Verifying model file..."
+                            else -> "Initializing model on LiteRT-LM..."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    LinearProgressIndicator(
+                        color = MaterialTheme.colorScheme.primary,
+                        trackColor = MaterialTheme.aranyaColors.sandTint,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                    )
+                }
                 ModelInstallState.DOWNLOADING -> {
                     Text(
                         text = "Downloading ${formatModelBytes(modelState.downloadedBytes)} / ${formatModelBytes(displayTotal)} (${(modelState.progress * 100).toInt()}%)",
@@ -885,6 +989,49 @@ private fun InlineTextModelSetupCard(
                             color = MaterialTheme.aranyaColors.textMuted,
                             modifier = Modifier.weight(1f)
                         )
+                        TextButton(onClick = onCancelClick) {
+                            Text(
+                                text = "Cancel",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+                ModelInstallState.PAUSED -> {
+                    Text(
+                        text = "Paused · ${formatModelBytes(modelState.downloadedBytes)} / ${formatModelBytes(displayTotal)} (${(modelState.progress * 100).toInt()}%)",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.aranyaColors.warning
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(MaterialTheme.aranyaColors.brandGreen)
+                                .clickable(onClick = onDownloadClick)
+                                .padding(horizontal = 12.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = AranyaIcons.Play,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Resume",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color.White
+                            )
+                        }
                         TextButton(onClick = onCancelClick) {
                             Text(
                                 text = "Cancel",

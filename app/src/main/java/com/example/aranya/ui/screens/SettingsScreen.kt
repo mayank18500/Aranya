@@ -42,6 +42,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.aranya.data.model.OnboardingState
+import com.example.aranya.data.model.UserAccount
+import com.example.aranya.data.repository.AuthRepository
+import com.example.aranya.data.repository.OnboardingRepository
 import com.example.aranya.data.repository.SettingsRepository
 import com.example.aranya.ui.components.AranyaIcons
 import com.example.aranya.ui.components.AranyaTopBar
@@ -51,11 +55,26 @@ import com.example.aranya.ui.theme.aranyaColors
 fun SettingsScreen(
     settingsRepository: SettingsRepository,
     onBackClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    authRepository: AuthRepository? = null,
+    onboardingRepository: OnboardingRepository? = null,
+    onOpenDownloadManager: (() -> Unit)? = null,
+    onOpenOfflineMaps: (() -> Unit)? = null,
+    onEditTravellerPreferences: (() -> Unit)? = null,
+    onRerunOnboarding: (() -> Unit)? = null,
+    onSignOutOrSwitchAccount: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val scrollState = rememberScrollState()
     val settings by settingsRepository.settings.collectAsState()
+    val account: UserAccount? by (
+        authRepository?.currentAccount?.collectAsState()
+            ?: remember { mutableStateOf(null) }
+        )
+    val onboardingState: OnboardingState? by (
+        onboardingRepository?.state?.collectAsState()
+            ?: remember { mutableStateOf(null) }
+        )
 
     var showThemeDialog by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
@@ -106,10 +125,93 @@ fun SettingsScreen(
                         color = MaterialTheme.aranyaColors.headingColor
                     )
                     Text(
-                        text = "Offline travel companion · No account required",
+                        text = when {
+                            account != null && account?.isGuest == false ->
+                                "${account?.displayName} · ${account?.email}"
+                            account?.isGuest == true -> "Offline traveler · Local profile"
+                            else -> "Offline travel companion · No account required"
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                }
+            }
+
+            if (authRepository != null || onboardingRepository != null) {
+                Spacer(modifier = Modifier.height(22.dp))
+                Text(
+                    text = "PROFILE & SETUP",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.aranyaColors.textMuted
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                HorizontalDivider(color = MaterialTheme.aranyaColors.divider)
+
+                if (onSignOutOrSwitchAccount != null) {
+                    SettingsRowItem(
+                        icon = AranyaIcons.User,
+                        title = if (account?.isGuest == false) "Account" else "Traveler profile",
+                        subtitle = if (account?.isGuest == false) {
+                            "${account?.displayName} · Tap to sign out or switch"
+                        } else {
+                            "Guest mode · Tap to sign in or create profile"
+                        },
+                        onClick = onSignOutOrSwitchAccount
+                    )
+                    HorizontalDivider(color = MaterialTheme.aranyaColors.divider)
+                }
+
+                if (onEditTravellerPreferences != null) {
+                    val prefs = onboardingState?.travellerPreferences
+                    val prefsSubtitle = if (prefs == null || prefs.skipped || !prefs.hasAnyPreference) {
+                        "Set explorer style, interests, and pace"
+                    } else {
+                        buildList {
+                            prefs.travellerType?.let { add(it.label) }
+                            if (prefs.interests.isNotEmpty()) {
+                                val count = prefs.interests.size
+                                add("$count ${if (count == 1) "interest" else "interests"}")
+                            }
+                            prefs.travelPace?.let { add(it.label) }
+                        }.joinToString(" · ")
+                    }
+                    SettingsRowItem(
+                        icon = AranyaIcons.Sliders,
+                        title = "Traveller preferences",
+                        subtitle = prefsSubtitle,
+                        onClick = onEditTravellerPreferences
+                    )
+                    HorizontalDivider(color = MaterialTheme.aranyaColors.divider)
+                }
+
+                if (onOpenDownloadManager != null) {
+                    SettingsRowItem(
+                        icon = AranyaIcons.Download,
+                        title = "AI models & download manager",
+                        subtitle = "Manage offline models and regional knowledge packs",
+                        onClick = onOpenDownloadManager
+                    )
+                    HorizontalDivider(color = MaterialTheme.aranyaColors.divider)
+                }
+
+                if (onOpenOfflineMaps != null) {
+                    SettingsRowItem(
+                        icon = AranyaIcons.MapFold,
+                        title = "Offline maps & routing storage",
+                        subtitle = "Download India regions, custom areas & trail graphs",
+                        onClick = onOpenOfflineMaps
+                    )
+                    HorizontalDivider(color = MaterialTheme.aranyaColors.divider)
+                }
+
+                if (onRerunOnboarding != null) {
+                    SettingsRowItem(
+                        icon = AranyaIcons.Sparkle,
+                        title = "Guided setup",
+                        subtitle = "Revisit language, device compatibility, and model setup",
+                        onClick = onRerunOnboarding
+                    )
+                    HorizontalDivider(color = MaterialTheme.aranyaColors.divider)
                 }
             }
 
@@ -333,7 +435,7 @@ fun SettingsScreen(
     }
 
     if (showLanguageDialog) {
-        val languages = listOf("English", "Hindi (हिंदी)", "Marathi (मराठी)", "Kannada (ಕನ್ನಡ)", "Bengali (বাংলা)")
+        val languages = listOf("English", "Hindi (हिंदी)", "Bengali (বাংলা)", "Marathi (मराठी)", "Kannada (ಕನ್ನಡ)")
         AlertDialog(
             onDismissRequest = { showLanguageDialog = false },
             containerColor = MaterialTheme.colorScheme.surface,
@@ -348,21 +450,24 @@ fun SettingsScreen(
             text = {
                 Column {
                     languages.forEach { lang ->
+                        val cleanName = lang.substringBefore(" ")
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(8.dp))
                                 .clickable {
-                                    settingsRepository.setLanguage(lang.substringBefore(" "))
+                                    settingsRepository.setLanguage(cleanName)
+                                    onboardingRepository?.setLanguage(cleanName)
                                     showLanguageDialog = false
                                 }
                                 .padding(vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             RadioButton(
-                                selected = settings.selectedLanguage == lang.substringBefore(" "),
+                                selected = settings.selectedLanguage == cleanName,
                                 onClick = {
-                                    settingsRepository.setLanguage(lang.substringBefore(" "))
+                                    settingsRepository.setLanguage(cleanName)
+                                    onboardingRepository?.setLanguage(cleanName)
                                     showLanguageDialog = false
                                 },
                                 colors = RadioButtonDefaults.colors(
@@ -445,7 +550,7 @@ fun SettingsScreen(
             },
             text = {
                 Text(
-                    text = "Aranya requires zero user registration, tracking, or cloud telemetry. All queries in Ask Aranya and regional guides operate locally on-device.",
+                    text = "Aranya keeps traveler profiles locally on-device with zero tracking or cloud telemetry. All queries in Ask Aranya and regional guides operate locally on-device.",
                     style = MaterialTheme.typography.bodyMedium
                 )
             },
@@ -506,7 +611,7 @@ fun SettingsScreen(
             text = {
                 Column {
                     Text("• Spatial Mapping: MapLibre Native & Protomaps", style = MaterialTheme.typography.bodySmall)
-                    Text("• Local Intelligence: Qwen3-0.6B via LiteRT-LM", style = MaterialTheme.typography.bodySmall)
+                    Text("• Local Intelligence: Qwen3-0.6B & Gemma 4 E2B via LiteRT-LM", style = MaterialTheme.typography.bodySmall)
                 }
             },
             confirmButton = {

@@ -55,7 +55,7 @@ class ModelDownloadService : Service() {
         val repo = (application as? AranyaApplication)?.modelRepository
         val initialModels = repo?.models?.value.orEmpty()
         val initialNotification = buildProgressNotification(
-            initialModels.filter { it.status == ModelInstallState.DOWNLOADING }
+            initialModels.filter { it.status.isActiveTransfer }
         )
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -76,7 +76,7 @@ class ModelDownloadService : Service() {
                         repo.cancelDownload(modelId)
                     } else {
                         repo.models.value
-                            .filter { it.status == ModelInstallState.DOWNLOADING }
+                            .filter { it.status.isActiveTransfer }
                             .forEach { repo.cancelDownload(it.spec.id) }
                     }
                 }
@@ -96,7 +96,7 @@ class ModelDownloadService : Service() {
                     // Notify completion or failure transitions so users in other apps see the result
                     models.forEach { state ->
                         val prev = previousStates[state.spec.id]
-                        if (prev == ModelInstallState.DOWNLOADING && state.status != ModelInstallState.DOWNLOADING) {
+                        if (prev?.isActiveTransfer == true && !state.status.isActiveTransfer) {
                             when (state.status) {
                                 ModelInstallState.INSTALLED -> {
                                     notifyIfPermitted(
@@ -104,7 +104,7 @@ class ModelDownloadService : Service() {
                                         id = resultNotificationId(state.spec.id),
                                         notification = buildResultNotification(
                                             title = "${state.spec.title} ready offline",
-                                            text = "Model downloaded and ready for offline use in Aranya."
+                                            text = "Model verified and ready for offline use in Aranya."
                                         )
                                     )
                                 }
@@ -124,7 +124,7 @@ class ModelDownloadService : Service() {
                         previousStates[state.spec.id] = state.status
                     }
 
-                    val downloading = models.filter { it.status == ModelInstallState.DOWNLOADING }
+                    val downloading = models.filter { it.status.isActiveTransfer }
                     if (downloading.isEmpty()) {
                         stopDownloadForeground()
                         return@collectLatest

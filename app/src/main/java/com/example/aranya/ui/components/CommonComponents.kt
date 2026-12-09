@@ -183,8 +183,8 @@ fun AranyaBottomBar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.SpaceAround,
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 BottomNavItem(
@@ -200,16 +200,22 @@ fun AranyaBottomBar(
                     onClick = { onTabSelected(1) }
                 )
                 BottomNavItem(
-                    icon = AranyaIcons.Sparkle,
-                    label = "Assistant",
+                    icon = AranyaIcons.MapFold,
+                    label = "Map",
                     isSelected = currentTab == 2,
                     onClick = { onTabSelected(2) }
                 )
                 BottomNavItem(
-                    icon = AranyaIcons.ShieldCheck,
-                    label = "Safety",
+                    icon = AranyaIcons.Sparkle,
+                    label = "Assistant",
                     isSelected = currentTab == 3,
                     onClick = { onTabSelected(3) }
+                )
+                BottomNavItem(
+                    icon = AranyaIcons.ShieldCheck,
+                    label = "Safety",
+                    isSelected = currentTab == 4,
+                    onClick = { onTabSelected(4) }
                 )
             }
         }
@@ -238,7 +244,7 @@ private fun BottomNavItem(
                 indication = null,
                 onClick = onClick
             )
-            .padding(horizontal = 16.dp, vertical = 6.dp),
+            .padding(horizontal = 8.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
@@ -246,14 +252,17 @@ private fun BottomNavItem(
             imageVector = icon,
             contentDescription = label,
             tint = contentColor,
-            modifier = Modifier.size(21.dp)
+            modifier = Modifier.size(20.dp)
         )
         Spacer(modifier = Modifier.height(3.dp))
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-            color = contentColor
+            color = contentColor,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -397,6 +406,205 @@ fun ScenicBackgroundCanvas(
                 startY = 0f,
                 endY = h
             )
+        )
+    }
+}
+
+/**
+ * Full-bleed misty pine forest & mountain atmosphere inspired by high-craft outdoor editorial screens.
+ */
+@Composable
+fun MistyForestBackdropCanvas(
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier.fillMaxSize()) {
+        val w = size.width
+        val h = size.height
+
+        // Cool misty sky fading from pale slate fog into deep forest tones
+        drawRect(
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    Color(0xFFBAC4BD),
+                    Color(0xFF93A198),
+                    Color(0xFF475B51),
+                    Color(0xFF1A2B23),
+                    Color(0xFF0E1B15)
+                ),
+                startY = 0f,
+                endY = h
+            )
+        )
+
+        // Soft diffused daylight behind the upper canopy
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    Color(0xFFE5EAE4).copy(alpha = 0.65f),
+                    Color.Transparent
+                ),
+                center = Offset(w * 0.35f, h * 0.22f),
+                radius = w * 0.65f
+            ),
+            radius = w * 0.65f,
+            center = Offset(w * 0.35f, h * 0.22f)
+        )
+
+        // Distant hazy mountain slope rising left to right
+        val distantSlope = Path().apply {
+            moveTo(0f, h * 0.42f)
+            cubicTo(w * 0.28f, h * 0.37f, w * 0.56f, h * 0.28f, w, h * 0.22f)
+            lineTo(w, h)
+            lineTo(0f, h)
+            close()
+        }
+        drawPath(distantSlope, Color(0xFF5D7066).copy(alpha = 0.55f))
+
+        // Helper to draw stylized pine silhouettes in layered mist
+        fun drawPineLayer(
+            baseY: Float,
+            color: Color,
+            treeCount: Int,
+            maxHeight: Float,
+            seedOffset: Float
+        ) {
+            val step = w / treeCount.toFloat()
+            val layerPath = Path().apply {
+                moveTo(0f, h)
+                lineTo(0f, baseY)
+                for (i in 0..treeCount) {
+                    val cx = i * step + ((i % 3) - 1) * step * 0.18f
+                    val heightFactor = 0.68f + (((i * 37 + seedOffset.toInt()) % 5) * 0.08f)
+                    val peakY = baseY - maxHeight * heightFactor
+                    val halfBase = step * 0.72f
+                    lineTo(cx - halfBase * 0.45f, baseY - maxHeight * heightFactor * 0.35f)
+                    lineTo(cx, peakY)
+                    lineTo(cx + halfBase * 0.45f, baseY - maxHeight * heightFactor * 0.35f)
+                    lineTo(cx + halfBase * 0.68f, baseY)
+                }
+                lineTo(w, h)
+                close()
+            }
+            drawPath(layerPath, color)
+        }
+
+        // Far misty conifer treeline
+        drawPineLayer(
+            baseY = h * 0.47f,
+            color = Color(0xFF43584D).copy(alpha = 0.68f),
+            treeCount = 11,
+            maxHeight = h * 0.14f,
+            seedOffset = 3f
+        )
+
+        // Diagonal mist drift across mid-forest
+        drawRect(
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    Color.Transparent,
+                    Color(0xFFD6DDD6).copy(alpha = 0.28f),
+                    Color.Transparent
+                ),
+                startY = h * 0.34f,
+                endY = h * 0.54f
+            )
+        )
+
+        // Midground dense dark pines
+        drawPineLayer(
+            baseY = h * 0.58f,
+            color = Color(0xFF23382E).copy(alpha = 0.90f),
+            treeCount = 9,
+            maxHeight = h * 0.17f,
+            seedOffset = 7f
+        )
+
+        // Low mist veil before foreground trees
+        drawRect(
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    Color.Transparent,
+                    Color(0xFFA9B8A0).copy(alpha = 0.16f),
+                    Color.Transparent
+                ),
+                startY = h * 0.49f,
+                endY = h * 0.65f
+            )
+        )
+
+        // Foreground deep pine canopy
+        drawPineLayer(
+            baseY = h * 0.72f,
+            color = Color(0xFF14241C),
+            treeCount = 7,
+            maxHeight = h * 0.18f,
+            seedOffset = 11f
+        )
+
+        // Deep forest base scrim for clean editorial typography
+        drawRect(
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    Color.Black.copy(alpha = 0.18f),
+                    Color.Transparent,
+                    Color(0xFF0E1A14).copy(alpha = 0.88f),
+                    Color(0xFF0B1510)
+                ),
+                startY = 0f,
+                endY = h
+            )
+        )
+    }
+}
+
+/**
+ * Clean landscape category thumbnail artwork used in Explore category grids.
+ */
+@Composable
+fun TerrainCategoryCanvas(
+    category: String,
+    modifier: Modifier = Modifier
+) {
+    val mappedPackId = when (category.lowercase()) {
+        "mountains", "peaks & passes" -> "himalayas"
+        "forests", "national parks" -> "western_ghats"
+        "coastal", "islands & coasts" -> "andaman"
+        "culture", "deserts & dunes" -> "rajasthan"
+        else -> "himalayas"
+    }
+    ScenicBackgroundCanvas(packId = mappedPackId, modifier = modifier)
+}
+
+/**
+ * Minimal underlined tab strip matching modern editorial travel layouts.
+ */
+@Composable
+fun AranyaUnderlinedTab(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(6.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 4.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.aranyaColors.textMuted
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Box(
+            modifier = Modifier
+                .width(if (selected) 26.dp else 0.dp)
+                .height(2.5.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
         )
     }
 }

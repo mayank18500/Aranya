@@ -1,5 +1,8 @@
 package com.example.aranya.data.repository
 
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.core.content.edit
 import com.example.aranya.data.model.CapabilityStatus
 import com.example.aranya.data.model.NearbyPlace
 import com.example.aranya.data.model.OfflineCapability
@@ -18,6 +21,7 @@ import kotlinx.coroutines.flow.update
 interface TravelPackRepository {
     val travelPacks: StateFlow<List<TravelPack>>
     val downloadProgress: StateFlow<Map<String, Float>>
+    val failedPackDownloads: StateFlow<Map<String, String>>
     fun getPackById(id: String): TravelPack?
     fun toggleModule(packId: String, moduleId: String)
     fun toggleSavePack(packId: String)
@@ -27,7 +31,10 @@ interface TravelPackRepository {
     fun searchPacks(query: String, category: String): List<TravelPack>
 }
 
-class MockTravelPackRepository : TravelPackRepository {
+class MockTravelPackRepository(context: Context? = null) : TravelPackRepository {
+
+    private val prefs: SharedPreferences? =
+        context?.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     private val defaultModules = listOf(
         PackModule(
@@ -228,11 +235,29 @@ class MockTravelPackRepository : TravelPackRepository {
         )
     )
 
-    private val _travelPacks = MutableStateFlow(initialPacks)
+    private val persistedDownloadedIds: Set<String> =
+        prefs?.getStringSet(KEY_DOWNLOADED_PACKS, null) ?: setOf("himalayas")
+    private val persistedSavedIds: Set<String> =
+        prefs?.getStringSet(KEY_SAVED_PACKS, null) ?: setOf("himalayas")
+
+    private val _travelPacks = MutableStateFlow(
+        initialPacks.map { pack ->
+            val isDown = pack.id in persistedDownloadedIds
+            val isSaved = pack.id in persistedSavedIds
+            pack.copy(
+                isDownloaded = isDown,
+                isSaved = isSaved,
+                tag = if (isDown) (if (pack.isSamplePack) "Sample pack" else "Available offline") else "Not downloaded"
+            )
+        }
+    )
     override val travelPacks: StateFlow<List<TravelPack>> = _travelPacks.asStateFlow()
 
     private val _downloadProgress = MutableStateFlow<Map<String, Float>>(emptyMap())
     override val downloadProgress: StateFlow<Map<String, Float>> = _downloadProgress.asStateFlow()
+
+    private val _failedPackDownloads = MutableStateFlow<Map<String, String>>(emptyMap())
+    override val failedPackDownloads: StateFlow<Map<String, String>> = _failedPackDownloads.asStateFlow()
 
     override fun getPackById(id: String): TravelPack? {
         return _travelPacks.value.find { it.id == id }
@@ -255,37 +280,62 @@ class MockTravelPackRepository : TravelPackRepository {
 
     override fun toggleSavePack(packId: String) {
         _travelPacks.update { packs ->
-            packs.map { pack ->
+            val updated = packs.map { pack ->
                 if (pack.id == packId) pack.copy(isSaved = !pack.isSaved) else pack
             }
+            persistPackSets(updated)
+            updated
         }
     }
 
     override suspend fun downloadPack(packId: String) {
         if (_downloadProgress.value.containsKey(packId)) return
-        // Stream smooth progress updates while preparing regional pack offline
+        val target = getPackById(packId)
+        if (target == null) {
+            _failedPackDownloads.update { it + (packId to "Knowledge pack dataset is not available yet.") }
+            return
+        }
+        _failedPackDownloads.update { it - packId }
+        // Stream progress while activating bundled regional knowledge pack offline
         for (step in 1..10) {
             _downloadProgress.update { it + (packId to step / 10f) }
             delay(110)
         }
         _travelPacks.update { packs ->
-            packs.map { pack ->
+            val updated = packs.map { pack ->
                 if (pack.id == packId) {
                     pack.copy(isDownloaded = true, tag = "Available offline")
                 } else pack
             }
+            persistPackSets(updated)
+            updated
         }
         _downloadProgress.update { it - packId }
     }
 
     override suspend fun removePack(packId: String) {
         _travelPacks.update { packs ->
-            packs.map { pack ->
+            val updated = packs.map { pack ->
                 if (pack.id == packId) {
                     pack.copy(isDownloaded = false, tag = "Not downloaded")
                 } else pack
             }
+            persistPackSets(updated)
+            updated
         }
+    }
+
+    private fun persistPackSets(packs: List<TravelPack>) {
+        prefs?.edit {
+            putStringSet(KEY_DOWNLOADED_PACKS, packs.filter { it.isDownloaded }.map { it.id }.toSet())
+            putStringSet(KEY_SAVED_PACKS, packs.filter { it.isSaved }.map { it.id }.toSet())
+        }
+    }
+
+    private companion object {
+        const val PREFS_NAME = "aranya_travel_packs"
+        const val KEY_DOWNLOADED_PACKS = "downloaded_pack_ids"
+        const val KEY_SAVED_PACKS = "saved_pack_ids"
     }
 
     override fun getCapabilities(packId: String): List<OfflineCapability> {

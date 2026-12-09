@@ -756,4 +756,292 @@ object AranyaIcons {
             close()
         }
     }.build()
+
+    val Pause: ImageVector = ImageVector.Builder(
+        name = "Pause",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f
+    ).apply {
+        path(
+            fill = null,
+            stroke = SolidColor(Color.Black),
+            strokeLineWidth = 2f,
+            strokeLineCap = StrokeCap.Round,
+            strokeLineJoin = StrokeJoin.Round
+        ) {
+            moveTo(9f, 5f)
+            verticalLineTo(19f)
+            moveTo(15f, 5f)
+            verticalLineTo(19f)
+        }
+    }.build()
+
+    val Play: ImageVector = ImageVector.Builder(
+        name = "Play",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f
+    ).apply {
+        path(
+            fill = null,
+            stroke = SolidColor(Color.Black),
+            strokeLineWidth = 1.9f,
+            strokeLineCap = StrokeCap.Round,
+            strokeLineJoin = StrokeJoin.Round
+        ) {
+            moveTo(7f, 5f)
+            lineTo(19f, 12f)
+            lineTo(7f, 19f)
+            close()
+        }
+    }.build()
+
+    val User: ImageVector = ImageVector.Builder(
+        name = "User",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f
+    ).apply {
+        path(
+            fill = null,
+            stroke = SolidColor(Color.Black),
+            strokeLineWidth = 1.8f,
+            strokeLineCap = StrokeCap.Round,
+            strokeLineJoin = StrokeJoin.Round
+        ) {
+            moveTo(20f, 21f)
+            verticalLineTo(19f)
+            curveTo(20f, 16.79f, 18.21f, 15f, 16f, 15f)
+            horizontalLineTo(8f)
+            curveTo(5.79f, 15f, 4f, 16.79f, 4f, 19f)
+            verticalLineTo(21f)
+            moveTo(12f, 11f)
+            curveTo(14.21f, 11f, 16f, 9.21f, 16f, 7f)
+            curveTo(16f, 4.79f, 14.21f, 3f, 12f, 3f)
+            curveTo(9.79f, 3f, 8f, 4.79f, 8f, 7f)
+            curveTo(8f, 9.21f, 9.79f, 11f, 12f, 11f)
+            close()
+        }
+    }.build()
+
+    val Trash: ImageVector = ImageVector.Builder(
+        name = "Trash",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f
+    ).apply {
+        path(
+            fill = null,
+            stroke = SolidColor(Color.Black),
+            strokeLineWidth = 1.8f,
+            strokeLineCap = StrokeCap.Round,
+            strokeLineJoin = StrokeJoin.Round
+        ) {
+            moveTo(3f, 6f)
+            horizontalLineTo(21f)
+            moveTo(8f, 6f)
+            verticalLineTo(4f)
+            curveTo(8f, 3.45f, 8.45f, 3f, 9f, 3f)
+            horizontalLineTo(15f)
+            curveTo(15.55f, 3f, 16f, 3.45f, 16f, 4f)
+            verticalLineTo(6f)
+            moveTo(19f, 6f)
+            verticalLineTo(20f)
+            curveTo(19f, 20.55f, 18.55f, 21f, 18f, 21f)
+            horizontalLineTo(6f)
+            curveTo(5.45f, 21f, 5f, 20.55f, 5f, 20f)
+            verticalLineTo(6f)
+            moveTo(10f, 11f)
+            verticalLineTo(17f)
+            moveTo(14f, 11f)
+            verticalLineTo(17f)
+        }
+    }.build()
+
+    val ChevronUp: ImageVector = ImageVector.Builder(
+        name = "ChevronUp",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f
+    ).apply {
+        path(
+            fill = null,
+            stroke = SolidColor(Color.Black),
+            strokeLineWidth = 2f,
+            strokeLineCap = StrokeCap.Round,
+            strokeLineJoin = StrokeJoin.Round
+        ) {
+            moveTo(18f, 15f)
+            lineTo(12f, 9f)
+            lineTo(6f, 15f)
+        }
+    }.build()
+
+    val MapFold: ImageVector = ImageVector.Builder(
+        name = "MapFold",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f
+    ).apply {
+        path(
+            fill = null,
+            stroke = SolidColor(Color.Black),
+            strokeLineWidth = 1.8f,
+            strokeLineCap = StrokeCap.Round,
+            strokeLineJoin = StrokeJoin.Round
+        ) {
+            moveTo(3f, 6f)
+            lineTo(9f, 3f)
+            lineTo(15f, 6f)
+            lineTo(21f, 3f)
+            verticalLineTo(18f)
+            lineTo(15f, 21f)
+            lineTo(9f, 18f)
+            lineTo(3f, 21f)
+            close()
+            moveTo(9f, 3f)
+            verticalLineTo(18f)
+            moveTo(15f, 6f)
+            verticalLineTo(21f)
+        }
+    }.build()
+
+    val Layers: ImageVector = ImageVector.Builder(
+        name = "Layers",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f
+    ).apply {
+        path(
+            fill = null,
+            stroke = SolidColor(Color.Black),
+            strokeLineWidth = 1.8f,
+            strokeLineCap = StrokeCap.Round,
+            strokeLineJoin = StrokeJoin.Round
+        ) {
+            moveTo(12f, 2f)
+            lineTo(2f, 7f)
+            lineTo(12f, 12f)
+            lineTo(22f, 7f)
+            close()
+            moveTo(2f, 12f)
+            lineTo(12f, 17f)
+            lineTo(22f, 12f)
+            moveTo(2f, 17f)
+            lineTo(12f, 22f)
+            lineTo(22f, 17f)
+        }
+    }.build()
+
+    val Crosshair: ImageVector = ImageVector.Builder(
+        name = "Crosshair",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f
+    ).apply {
+        path(
+            fill = null,
+            stroke = SolidColor(Color.Black),
+            strokeLineWidth = 1.8f,
+            strokeLineCap = StrokeCap.Round,
+            strokeLineJoin = StrokeJoin.Round
+        ) {
+            moveTo(12f, 2f)
+            verticalLineTo(5f)
+            moveTo(12f, 19f)
+            verticalLineTo(22f)
+            moveTo(2f, 12f)
+            horizontalLineTo(5f)
+            moveTo(19f, 12f)
+            horizontalLineTo(22f)
+            moveTo(12f, 19f)
+            curveTo(15.866f, 19f, 19f, 15.866f, 19f, 12f)
+            curveTo(19f, 8.134f, 15.866f, 5f, 12f, 5f)
+            curveTo(8.134f, 5f, 5f, 8.134f, 5f, 12f)
+            curveTo(5f, 15.866f, 8.134f, 19f, 12f, 19f)
+            close()
+            moveTo(12f, 14f)
+            curveTo(13.105f, 14f, 14f, 13.105f, 14f, 12f)
+            curveTo(14f, 10.895f, 13.105f, 10f, 12f, 10f)
+            curveTo(10.895f, 10f, 10f, 10.895f, 10f, 12f)
+            curveTo(10f, 13.105f, 10.895f, 14f, 12f, 14f)
+            close()
+        }
+    }.build()
+
+    val Plus: ImageVector = ImageVector.Builder(
+        name = "Plus",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f
+    ).apply {
+        path(
+            fill = null,
+            stroke = SolidColor(Color.Black),
+            strokeLineWidth = 2f,
+            strokeLineCap = StrokeCap.Round
+        ) {
+            moveTo(12f, 5f)
+            verticalLineTo(19f)
+            moveTo(5f, 12f)
+            horizontalLineTo(19f)
+        }
+    }.build()
+
+    val Minus: ImageVector = ImageVector.Builder(
+        name = "Minus",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f
+    ).apply {
+        path(
+            fill = null,
+            stroke = SolidColor(Color.Black),
+            strokeLineWidth = 2f,
+            strokeLineCap = StrokeCap.Round
+        ) {
+            moveTo(5f, 12f)
+            horizontalLineTo(19f)
+        }
+    }.build()
+
+    val RouteArrow: ImageVector = ImageVector.Builder(
+        name = "RouteArrow",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f
+    ).apply {
+        path(
+            fill = null,
+            stroke = SolidColor(Color.Black),
+            strokeLineWidth = 1.8f,
+            strokeLineCap = StrokeCap.Round,
+            strokeLineJoin = StrokeJoin.Round
+        ) {
+            moveTo(12f, 2f)
+            lineTo(22f, 12f)
+            lineTo(12f, 22f)
+            lineTo(2f, 12f)
+            close()
+            moveTo(9f, 15f)
+            verticalLineTo(11f)
+            curveTo(9f, 10.45f, 9.45f, 10f, 10f, 10f)
+            horizontalLineTo(15f)
+            moveTo(13f, 8f)
+            lineTo(15.5f, 10f)
+            lineTo(13f, 12f)
+        }
+    }.build()
 }

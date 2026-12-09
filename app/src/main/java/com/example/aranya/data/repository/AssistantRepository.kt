@@ -37,7 +37,8 @@ interface AssistantRepository {
     }
     fun stopGeneration()
     fun clearChat()
-    suspend fun reloadModels() {}
+    suspend fun reloadModels(): Boolean = true
+    suspend fun verifyAndLoadModel(isVision: Boolean): Boolean = reloadModels()
     suspend fun releaseModelForDeletion(isVision: Boolean) {}
 }
 
