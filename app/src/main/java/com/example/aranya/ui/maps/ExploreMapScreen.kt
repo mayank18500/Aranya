@@ -734,7 +734,11 @@ fun ExploreMapScreen(
                     onToggleSave = { controller.toggleSaveSelectedPlace() },
                     onDeleteMarker = { id -> controller.deleteUserMarker(id) },
                     onRouteModeChange = { mode -> controller.computeRouteToSelected(mode) },
-                    onStartRoute = { controller.computeRouteToSelected(controller.routeMode) },
+                    onStartRoute = { controller.computeRouteToSelected(fromMarker = false) },
+                    routeStart = controller.routeStart,
+                    onSetStart = controller::setSelectedMarkerAsRouteStart,
+                    onClearStart = controller::clearRouteStart,
+                    onRouteFromStart = { controller.computeRouteToSelected(fromMarker = true) },
                     onClearRoute = { controller.clearRoute() },
                     onOpenOfflineMaps = onNavigateToOfflineMaps,
                     onDismiss = {
@@ -1590,6 +1594,10 @@ private fun SelectedPlaceSheet(
     onDeleteMarker: (String) -> Unit,
     onRouteModeChange: (RouteTravelMode) -> Unit,
     onStartRoute: () -> Unit,
+    routeStart: SelectedMapPlace.MarkerPlace?,
+    onSetStart: () -> Unit,
+    onClearStart: () -> Unit,
+    onRouteFromStart: () -> Unit,
     onClearRoute: () -> Unit,
     onOpenOfflineMaps: () -> Unit,
     onDismiss: () -> Unit,
@@ -1692,8 +1700,21 @@ private fun SelectedPlaceSheet(
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Offline Route")
+                    Text("From my location")
                 }
+            }
+
+            if (routeStart != null) {
+                Text("Route start: ${routeStart.name}", style = MaterialTheme.typography.bodySmall)
+                Row {
+                    if (routeStart.id != place.id) {
+                        TextButton(onClick = onRouteFromStart) { Text("Route from start") }
+                    }
+                    TextButton(onClick = onClearStart) { Text("Clear start") }
+                }
+            }
+            if (place is SelectedMapPlace.MarkerPlace && routeStart?.id != place.id) {
+                TextButton(onClick = onSetStart) { Text("Set as start") }
             }
 
             if (place is SelectedMapPlace.MarkerPlace) {

@@ -13,8 +13,14 @@ import com.example.aranya.data.repository.LocalOnboardingRepository
 import com.example.aranya.data.repository.MockSafetyRepository
 import com.example.aranya.data.repository.MockSettingsRepository
 import com.example.aranya.data.repository.MockTravelPackRepository
+import com.example.aranya.data.sos.SosOutbox
 
 class AranyaApplication : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        SosOutbox(this).resume()
+    }
+
     val authRepository by lazy { LocalAuthRepository(applicationContext) }
     val onboardingRepository by lazy {
         LocalOnboardingRepository(applicationContext).apply {

@@ -33,10 +33,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Checkbox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -52,6 +54,7 @@ import com.example.aranya.data.maps.IndiaMacroRegion
 import com.example.aranya.data.maps.MapDetailLevel
 import com.example.aranya.data.maps.MapDownloadStartResult
 import com.example.aranya.data.maps.MapDownloadStatus
+import com.example.aranya.data.maps.MapProviderConstants
 import com.example.aranya.data.maps.MapRepository
 import com.example.aranya.data.maps.MapStorageManager
 import com.example.aranya.data.maps.OfflineMapRegion
@@ -289,20 +292,20 @@ fun OfflineMapsScreen(
                 items(filteredRegions, key = { it.id }) { region ->
                     OfflineMapRegionRow(
                         region = region,
-                        onDownload = { detailLevel ->
+                        onDownload = { detailLevel, includeRouting ->
                             runWithNotificationPermission {
                                 val res = mapRepository.startPredefinedDownload(
                                     regionId = region.id,
-                                    includeRouting = false,
+                                    includeRouting = includeRouting,
                                     detailLevelOverride = detailLevel
                                 )
                                 handleDownloadResult(context, res)
                             }
                         },
                         onPause = { mapRepository.pauseRegionDownload(region.id) },
-                        onResumeOrRetry = {
+                        onResumeOrRetry = { includeRouting ->
                             runWithNotificationPermission {
-                                val res = mapRepository.resumeRegionDownload(region.id)
+                                val res = mapRepository.resumeRegionDownload(region.id, includeRouting)
                                 handleDownloadResult(context, res)
                             }
                         },
@@ -384,9 +387,9 @@ fun OfflineMapsScreen(
 @Composable
 private fun OfflineMapRegionRow(
     region: OfflineMapRegion,
-    onDownload: (MapDetailLevel) -> Unit,
+    onDownload: (MapDetailLevel, Boolean) -> Unit,
     onPause: () -> Unit,
-    onResumeOrRetry: () -> Unit,
+    onResumeOrRetry: (Boolean) -> Unit,
     onCancel: () -> Unit,
     onUpdate: () -> Unit,
     onDelete: () -> Unit,
@@ -396,8 +399,11 @@ private fun OfflineMapRegionRow(
     var selectedDetail by remember(region.id, region.detailLevel) {
         mutableStateOf(region.detailLevel)
     }
-    val previewStats = remember(region.id, selectedDetail, region.status) {
-        if (region.status == MapDownloadStatus.NOT_DOWNLOADED && selectedDetail != region.detailLevel) {
+    val routingSupported = region.effectiveAreaKm2 <= MapProviderConstants.MAX_SINGLE_PASS_ROUTING_AREA_KM2
+    var routingSelected by rememberSaveable(region.id) { mutableStateOf(true) }
+    val includeRouting = routingSupported && routingSelected
+    val previewStats = remember(region.id, selectedDetail, region.status, includeRouting) {
+        if (region.status == MapDownloadStatus.NOT_DOWNLOADED) {
             val stats = GeoGeometry.computeExactPolygonTileStats(
                 polygon = region.effectivePolygon,
                 minZoom = selectedDetail.minZoom,
@@ -406,7 +412,7 @@ private fun OfflineMapRegionRow(
             stats.totalTilesNeeded to estimateRegionBytes(
                 tileCount = stats.totalTilesNeeded,
                 detailLevel = selectedDetail,
-                includeRouting = false
+                includeRouting = includeRouting
             )
         } else {
             region.estimatedTileCount to region.estimatedTotalBytes
@@ -473,7 +479,7 @@ private fun OfflineMapRegionRow(
                         "Paused · ${(region.tileProgressFraction * 100).toInt()}%"
                     MapDownloadStatus.VERIFYING -> "Verifying offline map integrity…"
                     MapDownloadStatus.INSTALLED ->
-                        "Installed (${region.detailLevel.shortName}) · $sizeText · ${region.poiCount} POIs$reusedSuffix"
+                        "Map tiles ready (${region.detailLevel.shortName}) · $sizeText · ${region.poiCount} POIs$reusedSuffix"
                     MapDownloadStatus.UPDATE_AVAILABLE ->
                         "Update available (v${region.availableVersion}) · $sizeText"
                     MapDownloadStatus.ERROR ->
@@ -500,7 +506,7 @@ private fun OfflineMapRegionRow(
                     Row(
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
-                            .clickable { onDownload(selectedDetail) }
+                            .clickable { onDownload(selectedDetail, includeRouting) }
                             .padding(horizontal = 8.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -542,7 +548,7 @@ private fun OfflineMapRegionRow(
                 }
                 MapDownloadStatus.PAUSED -> {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = onResumeOrRetry) {
+                        TextButton(onClick = { onResumeOrRetry(includeRouting) }) {
                             Text("Resume", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                         }
                         TextButton(onClick = onCancel) {
@@ -552,7 +558,7 @@ private fun OfflineMapRegionRow(
                 }
                 MapDownloadStatus.ERROR -> {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = onResumeOrRetry) {
+                        TextButton(onClick = { onResumeOrRetry(includeRouting) }) {
                             Text("Retry", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                         }
                         TextButton(onClick = onDelete) {
@@ -580,6 +586,15 @@ private fun OfflineMapRegionRow(
                         }
                     }
                 }
+            }
+        }
+
+        if (region.status == MapDownloadStatus.NOT_DOWNLOADED ||
+            region.status == MapDownloadStatus.PAUSED || region.status == MapDownloadStatus.ERROR
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = includeRouting, enabled = routingSupported, onCheckedChange = { routingSelected = it })
+                Text("Include offline road and trail routing")
             }
         }
 
@@ -659,7 +674,7 @@ private fun OfflineMapRegionRow(
                             RoutingDataStatus.DOWNLOADING -> "Downloading road & trail graph…"
                             RoutingDataStatus.ERROR -> "Routing download failed"
                             RoutingDataStatus.UNAVAILABLE -> "Routing unavailable in this bounding area"
-                            RoutingDataStatus.NOT_DOWNLOADED -> "Offline routing graph (~1.5 MB)"
+                            RoutingDataStatus.NOT_DOWNLOADED -> if (routingSupported) "Routing not downloaded" else "Select a smaller area for offline routing"
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = when (region.routingStatus) {
@@ -672,7 +687,7 @@ private fun OfflineMapRegionRow(
 
                 when (region.routingStatus) {
                     RoutingDataStatus.NOT_DOWNLOADED,
-                    RoutingDataStatus.ERROR -> {
+                    RoutingDataStatus.ERROR -> if (routingSupported) {
                         Text(
                             text = if (region.routingStatus == RoutingDataStatus.ERROR) "Retry routing" else "Add routing",
                             style = MaterialTheme.typography.labelSmall,

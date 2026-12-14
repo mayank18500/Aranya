@@ -28,7 +28,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -64,6 +66,8 @@ import com.example.aranya.data.maps.OfflineSearchMatch
 import com.example.aranya.data.maps.PreviewLocationRepository
 import com.example.aranya.data.maps.PreviewMapRepository
 import com.example.aranya.data.model.SafetyTopic
+import com.example.aranya.data.sos.SosOutbox
+import com.example.aranya.data.sos.SosStatus
 import com.example.aranya.data.repository.SafetyRepository
 import com.example.aranya.data.repository.SettingsRepository
 import com.example.aranya.data.repository.TravelPackRepository
@@ -78,6 +82,8 @@ import com.example.aranya.ui.theme.aranyaColors
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.time.Instant
+import java.time.temporal.ChronoUnit
 
 @Composable
 fun SafetyScreen(
@@ -94,6 +100,7 @@ fun SafetyScreen(
     val context = LocalContext.current
     val isPreview = LocalInspectionMode.current
     val scrollState = rememberScrollState()
+    var showSosContacts by remember { mutableStateOf(false) }
 
     val checklist by safetyRepository.checklist.collectAsState()
     val settings by settingsRepository.settings.collectAsState()
@@ -150,6 +157,35 @@ fun SafetyScreen(
 
     val sosMessage = remember(locationState, nearbyLandmarks) {
         buildSosMessage(locationState, nearbyLandmarks)
+    }
+    val outbox = remember(context) { if (isPreview) null else SosOutbox(context) }
+    var personalRecipients by remember(outbox) { mutableStateOf(outbox?.recipients().orEmpty()) }
+    val results = outbox?.results?.collectAsState()?.value.orEmpty()
+    val alertPending = results.any { it.status == SosStatus.QUEUED || it.status == SosStatus.SENDING }
+    DisposableEffect(outbox) {
+        outbox?.observe()
+        onDispose { outbox?.close() }
+    }
+
+    fun openSmsComposer(message: String) {
+        val address = personalRecipients.joinToString(";")
+        val intent = Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", address, null))
+            .putExtra("sms_body", message)
+        runCatching { context.startActivity(intent) }.onFailure {
+            Toast.makeText(context, "No SMS app is available.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun queueSos() {
+        val snapshot = buildQueuedSosMessage(locationRepository.locationState.value)
+        if (outbox?.enqueue(snapshot, personalRecipients) != true) {
+            Toast.makeText(context, "Couldn't queue an SOS. Check the outbox or use the SMS app.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    val smsPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted && outbox?.canSendDirectly() == true) queueSos()
+        else openSmsComposer(buildQueuedSosMessage(locationRepository.locationState.value))
     }
 
     Column(
@@ -420,24 +456,20 @@ fun SafetyScreen(
                     ) {
                         Button(
                             onClick = {
-                                val smsIntent = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:")).apply {
-                                    putExtra("sms_body", sosMessage)
+                                when {
+                                    personalRecipients.isEmpty() -> showSosContacts = true
+                                    outbox?.canSendDirectly() == true -> queueSos()
+                                    outbox?.isSmsDevice() == true -> smsPermission.launch(Manifest.permission.SEND_SMS)
+                                    else -> openSmsComposer(buildQueuedSosMessage(locationRepository.locationState.value))
                                 }
-                                runCatching { context.startActivity(smsIntent) }
-                                    .onFailure {
-                                        Toast.makeText(
-                                            context,
-                                            "No SMS app available on this device.",
-                                            Toast.LENGTH_SHORT
-                                        ).show()
-                                    }
                             },
+                            enabled = !alertPending,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.aranyaColors.danger
                             ),
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text("Prepare SOS SMS")
+                            Text("Send SOS")
                         }
 
                         OutlinedButton(
@@ -481,8 +513,30 @@ fun SafetyScreen(
                         }
                     }
 
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = { showSosContacts = true }) {
+                            Text("SOS contacts (${personalRecipients.size})")
+                        }
+                        TextButton(
+                            onClick = { openSmsComposer(buildQueuedSosMessage(locationRepository.locationState.value)) },
+                            enabled = !alertPending
+                        ) { Text("Open SMS app") }
+                    }
+                    if (results.isNotEmpty()) {
+                        Text("SOS outbox", style = MaterialTheme.typography.titleSmall)
+                        results.take(10).forEach { result ->
+                            Text(
+                                listOf(result.number, result.status.label, result.detail)
+                                    .filter { it.isNotBlank() }.joinToString(" · "),
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
+                    if (results.any { it.status == SosStatus.QUEUED }) {
+                        TextButton(onClick = { outbox?.cancelQueued() }) { Text("Cancel queued SMS") }
+                    }
                     Text(
-                        text = "Notice: Launching SMS or dialer prepares your emergency message locally. Transmission requires cellular signal or a satellite communicator; Aranya cannot confirm delivery.",
+                        text = "Queued alerts retry for up to 24 hours when Android can run the app and SMS service is available. Delivery appears when the carrier confirms it.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.aranyaColors.textMuted
                     )
@@ -677,6 +731,44 @@ fun SafetyScreen(
         }
     }
 
+    if (showSosContacts) {
+        var numbers by remember { mutableStateOf(personalRecipients.joinToString("\n")) }
+        var error by remember { mutableStateOf<String?>(null) }
+        AlertDialog(
+            onDismissRequest = { showSosContacts = false },
+            title = { Text("Personal SOS contacts") },
+            text = {
+                Column {
+                    Text("Enter up to five mobile numbers, one per line. Include the country code when possible.")
+                    OutlinedTextField(
+                        value = numbers,
+                        onValueChange = { numbers = it; error = null },
+                        label = { Text("Phone numbers") },
+                        isError = error != null,
+                        supportingText = { error?.let { Text(it) } },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val normalized = numbers.lineSequence()
+                        .map { it.trim().replace(Regex("[ ()-]"), "") }
+                        .filter { it.isNotEmpty() }.distinct().toList()
+                    if (normalized.size > 5 || normalized.any { !it.matches(Regex("[+]?[0-9]{7,15}")) }) {
+                        error = "Enter up to five valid mobile numbers."
+                    } else if (outbox?.saveRecipients(normalized) == true) {
+                        personalRecipients = normalized
+                        showSosContacts = false
+                    } else {
+                        error = "Couldn't save contacts. Try again."
+                    }
+                }) { Text("Save") }
+            },
+            dismissButton = { TextButton(onClick = { showSosContacts = false }) { Text("Cancel") } }
+        )
+    }
+
     if (showEmergencyDialog) {
         EmergencyDialog(
             contacts = emergencyContacts,
@@ -704,6 +796,20 @@ fun SafetyScreen(
             phrases = emergencyPhrases,
             onDismiss = { showPhrasesDialog = false }
         )
+    }
+}
+
+private fun buildQueuedSosMessage(location: LocationState): String = buildString {
+    append("ARANYA SOS: I need help.")
+    if (!location.hasCoordinates) {
+        append(" GPS location unavailable.")
+        return@buildString
+    }
+    val label = if (location.status == LocationFixStatus.LIVE_GPS) "GPS" else "Last known GPS"
+    append(String.format(Locale.US, " %s: %.5f, %.5f.", label, location.latitude, location.longitude))
+    location.accuracyMeters?.let { append(" Accuracy ${it.toInt()} m.") }
+    location.timestampMs?.let {
+        append(" Fix ${Instant.ofEpochMilli(it).truncatedTo(ChronoUnit.SECONDS)}.")
     }
 }
 

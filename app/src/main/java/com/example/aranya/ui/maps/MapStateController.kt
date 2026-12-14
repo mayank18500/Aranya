@@ -28,6 +28,7 @@ import com.example.aranya.data.maps.SavedDestination
 import com.example.aranya.data.maps.UserMarker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -108,6 +109,11 @@ class MapStateController(
 
     var selectedPlace by mutableStateOf<SelectedMapPlace?>(null)
         private set
+
+    var routeStart by mutableStateOf<SelectedMapPlace.MarkerPlace?>(null)
+        private set
+    private var routeJob: Job? = null
+    private var routeFromMarker = false
 
     var routeMode by mutableStateOf(RouteTravelMode.TREKKING)
         private set
@@ -255,7 +261,7 @@ class MapStateController(
     fun selectPoi(poi: OfflinePoi, focusCamera: Boolean = true) {
         selectedPlace = SelectedMapPlace.PoiPlace(poi)
         isSearchExpanded = false
-        routeResult = null
+        clearRoute()
         if (focusCamera) {
             moveCameraTo(GeoPoint(poi.latitude, poi.longitude), zoom = currentZoom.coerceAtLeast(12.5))
         }
@@ -281,14 +287,14 @@ class MapStateController(
     fun selectSavedDestination(saved: SavedDestination) {
         selectedPlace = SelectedMapPlace.SavedPlace(saved)
         isSearchExpanded = false
-        routeResult = null
+        clearRoute()
         moveCameraTo(GeoPoint(saved.latitude, saved.longitude), zoom = currentZoom.coerceAtLeast(12.5))
     }
 
     fun selectUserMarker(marker: UserMarker) {
         selectedPlace = SelectedMapPlace.MarkerPlace(marker)
         isSearchExpanded = false
-        routeResult = null
+        clearRoute()
         moveCameraTo(GeoPoint(marker.latitude, marker.longitude), zoom = currentZoom.coerceAtLeast(13.0))
     }
 
@@ -349,7 +355,7 @@ class MapStateController(
 
     fun handleMapLongPress(point: GeoPoint) {
         if (isSelectingCustomArea) return
-        routeResult = null
+        clearRoute()
         selectedPlace = SelectedMapPlace.DroppedPinPlace(
             id = "pin_${(point.latitude * 100_000).toInt()}_${(point.longitude * 100_000).toInt()}",
             name = "Dropped Location",
@@ -360,7 +366,7 @@ class MapStateController(
 
     fun clearSelection() {
         selectedPlace = null
-        routeResult = null
+        clearRoute()
     }
 
     fun toggleSaveSelectedPlace() {
@@ -395,47 +401,58 @@ class MapStateController(
 
     fun deleteUserMarker(id: String) {
         mapRepository.deleteUserMarker(id)
+        if (routeStart?.id == id) clearRouteStart()
         if (selectedPlace?.id == id) {
-            selectedPlace = null
-            routeResult = null
+            clearSelection()
         }
     }
 
-    fun computeRouteToSelected(mode: RouteTravelMode = routeMode) {
+    fun setSelectedMarkerAsRouteStart() {
+        val marker = selectedPlace as? SelectedMapPlace.MarkerPlace ?: return
+        clearRoute()
+        routeStart = marker
+    }
+
+    fun clearRouteStart() {
+        clearRoute()
+        routeStart = null
+        routeFromMarker = false
+    }
+
+    fun computeRouteToSelected(mode: RouteTravelMode = routeMode, fromMarker: Boolean = routeFromMarker) {
         val target = selectedPlace ?: return
+        clearRoute()
         routeMode = mode
-        isComputingRoute = true
+        routeFromMarker = fromMarker
+        val start = routeStart
+        val origin = if (fromMarker) start?.point else currentReferencePoint()
 
-        val userOrigin = currentReferencePoint()
-        val installedRegion = mapRepository.regions.value.firstOrNull {
-            it.hasRoutingOffline && it.bounds.contains(target.point.latitude, target.point.longitude)
-        } ?: mapRepository.regions.value.firstOrNull { it.hasRoutingOffline }
-
-        val origin = userOrigin ?: installedRegion?.bounds?.let {
-            GeoPoint(it.centerLat, it.centerLon)
-        }
-
-        if (origin == null) {
-            isComputingRoute = false
+        if (origin == null || (fromMarker && start?.id == target.id)) {
             routeResult = OfflineRouteResult.Unavailable(
-                reason = "Cannot determine a starting point because GPS is unavailable and no offline routing region is installed.",
-                missingCoverageHint = "Enable GPS or download a region's offline routing graph in Offline Maps."
+                reason = if (origin == null) "No starting location is available." else "Start and destination are the same marker.",
+                missingCoverageHint = "Enable location or choose two different markers."
             )
             return
         }
 
-        scope.launch {
-            val result = mapRepository.calculateRoute(
-                origin = origin,
-                destination = target.point,
-                destinationName = target.name,
-                mode = mode
-            )
-            routeResult = if (result is OfflineRouteResult.Success && userOrigin == null) {
-                result.copy(note = "Starting from downloaded region center (live GPS unavailable).")
-            } else {
-                result
+        isComputingRoute = true
+        routeJob = scope.launch {
+            val result = try {
+                mapRepository.calculateRoute(origin, target.point, target.name, mode)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                android.util.Log.e("OfflineRouting", "Could not calculate offline route", error)
+                OfflineRouteResult.Unavailable(
+                    reason = "The offline route could not be calculated.",
+                    missingCoverageHint = "Check the routing download or try again."
+                )
             }
+            if (selectedPlace?.id != target.id) {
+                isComputingRoute = false
+                return@launch
+            }
+            routeResult = result
             isComputingRoute = false
             if (result is OfflineRouteResult.Success && result.points.size >= 2) {
                 val minLat = result.points.minOf { it.latitude }
@@ -448,6 +465,9 @@ class MapStateController(
     }
 
     fun clearRoute() {
+        routeJob?.cancel()
+        routeJob = null
+        isComputingRoute = false
         routeResult = null
     }
 

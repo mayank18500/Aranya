@@ -28,6 +28,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.async
+import kotlinx.coroutines.ensureActive
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.Executors
@@ -148,7 +152,7 @@ class LiteRTAssistantRepository(
 
     private fun createConversationConfig(vision: Boolean): ConversationConfig {
         return ConversationConfig(
-            systemInstruction = Contents.of(buildSystemInstruction()),
+            systemInstruction = Contents.of(buildSystemInstruction() + "\nIf you lack reliable information about a place, say so and ask for a nearby town or district. Do not invent local details."),
             samplerConfig = SamplerConfig(
                 topK = 20,
                 topP = 0.9,
@@ -167,10 +171,10 @@ class LiteRTAssistantRepository(
                 visionBackend = if (vision) backend else null,
                 cacheDir = context.cacheDir.path
             )
-            val newEngine = Engine(config).also { it.initialize() }
-            val newConv = newEngine.createConversation(createConversationConfig(vision))
+            val newEngine = Engine(config)
             engine = newEngine
-            conversationEngine = newConv
+            newEngine.initialize()
+            conversationEngine = newEngine.createConversation(createConversationConfig(vision))
             activeModelFile = modelFile
             activeVisionMode = vision
             android.util.Log.d("LiteRT", "Successfully initialized ${modelFile.name} (vision=$vision) with backend: $backend")
@@ -215,19 +219,24 @@ class LiteRTAssistantRepository(
     override suspend fun sendUserMessage(text: String, regionId: String) = sendUserMessage(text, regionId, null)
 
     override suspend fun sendUserMessage(text: String, regionId: String, attachment: ChatAttachment?) {
-        if (_isProcessing.value) return
-        _isProcessing.value = true
+        if (!_isProcessing.compareAndSet(expect = false, update = true)) return
         activeGenerationJob = currentCoroutineContext()[Job]
         var assistantMsgId: String? = null
         var preparedImage: File? = null
-        val fullText = StringBuilder()
+        val fullText = StringBuffer()
         try {
             val isImage = attachment?.mimeType?.startsWith("image/") == true
             if (isImage && findVisionModelFile() == null) {
                 appendAttachmentError(text, attachment, "Image understanding is unavailable. Install a compatible Gemma 4 E2B vision .litertlm model in app storage to ask questions about photos.")
                 return
             }
-            val modelChanged = withContext(singleThreadDispatcher) { ensureModelLoaded(vision = isImage) }
+            // Native model initialization may block its dispatcher. Bound the UI's wait separately.
+            val startup = scope.async { ensureModelLoaded(vision = isImage) }
+            val modelChanged = try {
+                withTimeout(90_000L) { startup.await() }
+            } finally {
+                startup.cancel()
+            }
             val priorTurns = if (modelChanged) {
                 _conversation.value
                     .filter { it.text.isNotBlank() && !it.text.startsWith("This image could not") && !it.text.startsWith("I couldn't process") }
@@ -258,18 +267,19 @@ class LiteRTAssistantRepository(
                 return
             }
 
-            assistantMsgId = UUID.randomUUID().toString()
+            val replyId = UUID.randomUUID().toString()
+            assistantMsgId = replyId
             val sourceLabel = when {
                 isImage -> "Image analyzed by on-device vision model"
                 attachment != null -> "Grounded in ${attachment.displayName}"
                 else -> "Generated on-device with LiteRT-LM"
             }
             _conversation.update { it + ChatMessage(
-                id = assistantMsgId, sender = MessageSender.ASSISTANT, text = "",
+                id = replyId, sender = MessageSender.ASSISTANT, text = "",
                 citations = listOf(CitationChunk(if (isImage) "On-device image understanding" else if (attachment != null) "Document source" else "On-device assistant", sourceLabel, attachment?.displayName ?: "$regionId Neural Engine"))
             ) }
 
-            withContext(singleThreadDispatcher) {
+            val generation = scope.async {
                 val activeConv = conversationEngine ?: throw IllegalStateException("Assistant conversation is unavailable")
                 val stream = if (imageFile != null) {
                     android.util.Log.d("LiteRT", "Sending multimodal message with image ${imageFile.name} (${imageFile.length()} bytes)")
@@ -280,6 +290,7 @@ class LiteRTAssistantRepository(
                 }
                 var lastUiUpdate = System.currentTimeMillis()
                 stream.collect { chunk ->
+                    currentCoroutineContext().ensureActive()
                     val chunkText = extractChunkText(chunk)
                     if (chunkText.isNotEmpty()) {
                         fullText.append(chunkText)
@@ -287,30 +298,66 @@ class LiteRTAssistantRepository(
                         if (now - lastUiUpdate > 50) {
                             lastUiUpdate = now
                             val currentText = fullText.toString().trimStart()
-                            _conversation.update { list -> list.map { msg -> if (msg.id == assistantMsgId) msg.copy(text = currentText) else msg } }
+                            _conversation.update { list -> list.map { msg -> if (msg.id == replyId && msg.citations.isNotEmpty()) msg.copy(text = currentText) else msg } }
                         }
                     }
                 }
-                val finalText = fullText.toString().trim().ifEmpty {
-                    "I could not generate a response for that input. Please try rephrasing or starting a new conversation."
-                }
-                _conversation.update { list -> list.map { msg -> if (msg.id == assistantMsgId) msg.copy(text = finalText) else msg } }
+                fullText.toString().trim()
             }
+            // Keep the attachment until the native stream has finished unwinding.
+            generation.invokeOnCompletion { imageFile?.delete() }
+            preparedImage = null
+            val finalText = try {
+                withTimeout(120_000L) { generation.await() }
+            } finally {
+                generation.cancel()
+            }
+            if (finalText.isBlank()) {
+                showTurnFailure(replyId, "I couldn't produce an answer. Try rephrasing or ask another question.")
+                recoverConversation()
+            } else {
+                _conversation.update { turns -> turns.map { if (it.id == replyId) it.copy(text = finalText) else it } }
+            }
+        } catch (_: TimeoutCancellationException) {
+            val message = "The offline model took too long to respond. Try again in a moment."
+            val id = assistantMsgId
+            if (id == null) appendAttachmentError(text, attachment, message)
+            else showTurnFailure(id, message)
+            recoverConversation()
         } catch (e: CancellationException) {
             val id = assistantMsgId
             if (id != null) {
                 val partial = fullText.toString().trim()
                 _conversation.update { list -> if (partial.isBlank()) list.filterNot { it.id == id } else list.map { if (it.id == id) it.copy(text = partial) else it } }
             }
+            recoverConversation()
             throw e
         } catch (e: Exception) {
             android.util.Log.e("LiteRT", "Error generating response", e)
-            if (assistantMsgId == null) appendAttachmentError(text, attachment, e.message ?: "The attachment could not be processed.")
-            else _conversation.update { list -> list.map { if (it.id == assistantMsgId) it.copy(text = "I couldn't process this request: ${e.message ?: "unknown error"}") else it } }
+            recoverConversation()
+            val id = assistantMsgId
+            val message = "I couldn't process that request. Try again or ask another question."
+            if (id == null) appendAttachmentError(text, attachment, message)
+            else showTurnFailure(id, message)
         } finally {
             preparedImage?.delete()
             activeGenerationJob = null
             _isProcessing.value = false
+        }
+    }
+
+    private fun showTurnFailure(id: String, message: String) {
+        _conversation.update { turns ->
+            turns.map { if (it.id == id) it.copy(text = message, citations = emptyList()) else it }
+        }
+    }
+
+    private fun recoverConversation() {
+        scope.launch {
+            mutex.withLock {
+                runCatching { conversationEngine?.cancelProcess() }
+                safeRelease()
+            }
         }
     }
 
@@ -358,12 +405,7 @@ class LiteRTAssistantRepository(
     }
 
     override fun stopGeneration() {
-        try {
-            conversationEngine?.cancelProcess()
-        } catch (_: Exception) {}
         activeGenerationJob?.cancel()
-        activeGenerationJob = null
-        _isProcessing.value = false
     }
 
     private fun getModelNotLoadedNotice(query: String, region: String): String {

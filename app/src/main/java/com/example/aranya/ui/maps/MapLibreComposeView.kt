@@ -2,6 +2,9 @@ package com.example.aranya.ui.maps
 
 import android.annotation.SuppressLint
 import android.location.Location
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -168,11 +171,34 @@ fun MapLibreComposeView(
         }
     }
 
-    val styleUrl = if (darkTheme) {
-        MapProviderConstants.STYLE_DARK
-    } else {
-        MapProviderConstants.STYLE_LIBERTY
+    val connectivity = remember(context) { context.getSystemService(ConnectivityManager::class.java) }
+    fun hasInternet(): Boolean =
+        connectivity.getNetworkCapabilities(connectivity.activeNetwork)
+            ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+
+    var online by remember(connectivity) { mutableStateOf(hasInternet()) }
+    DisposableEffect(connectivity, mapView) {
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+                mapView.post { online = hasInternet() }
+            }
+
+            override fun onLost(network: Network) {
+                mapView.post { online = hasInternet() }
+            }
+        }
+        connectivity.registerDefaultNetworkCallback(callback)
+        onDispose { connectivity.unregisterNetworkCallback(callback) }
     }
+
+    var cameraCenter by remember { mutableStateOf<GeoPoint?>(null) }
+    val installedRegions = regions.filter { it.isMapUsableOffline }
+    val installedStyle = installedRegions.firstOrNull { region ->
+        cameraCenter?.let { region.bounds.contains(it.latitude, it.longitude) } == true
+    }?.styleUrl ?: installedRegions.firstOrNull()?.styleUrl
+    val themeStyle = if (darkTheme) MapProviderConstants.STYLE_DARK else MapProviderConstants.STYLE_LIBERTY
+    val styleUrl = if (online) themeStyle else installedStyle ?: themeStyle
+    var fallbackUsed by remember(styleUrl, mapRef) { mutableStateOf(false) }
 
     fun ensureOverlaySourcesAndLayers(style: Style) {
         if (style.getSource(SRC_REGIONS) == null) {
@@ -432,6 +458,7 @@ fun MapLibreComposeView(
             map.addOnCameraIdleListener {
                 val visible = map.projection.visibleRegion.latLngBounds
                 val pos = map.cameraPosition
+                pos.target?.let { cameraCenter = GeoPoint(it.latitude, it.longitude) }
                 latestCameraIdle(
                     BoundingBox(
                         north = visible.latitudeNorth,
@@ -444,34 +471,49 @@ fun MapLibreComposeView(
                 )
             }
 
-            map.setStyle(Style.Builder().fromUri(styleUrl)) { style ->
-                ensureOverlaySourcesAndLayers(style)
-                activateLocationComponent(map, style)
-                styleReady = true
-            }
         }
     }
 
-    // Switch light/dark style if theme changes
+    var offlineCameraFramed by remember { mutableStateOf(false) }
+    LaunchedEffect(online, mapRef, installedRegions, cameraCommand) {
+        val map = mapRef ?: return@LaunchedEffect
+        val firstRegion = installedRegions.firstOrNull() ?: return@LaunchedEffect
+        if (online || offlineCameraFramed) return@LaunchedEffect
+        offlineCameraFramed = true
+        if (cameraCommand != null) return@LaunchedEffect
+        val center = map.cameraPosition.target
+        if (center != null && installedRegions.any { it.bounds.contains(center.latitude, center.longitude) }) {
+            return@LaunchedEffect
+        }
+        map.cameraPosition = CameraPosition.Builder()
+            .target(LatLng(firstRegion.bounds.centerLat, firstRegion.bounds.centerLon))
+            .zoom(11.0.coerceIn(firstRegion.minZoom, firstRegion.maxZoom))
+            .build()
+        cameraCenter = GeoPoint(firstRegion.bounds.centerLat, firstRegion.bounds.centerLon)
+    }
+
     LaunchedEffect(styleUrl, mapRef) {
         val map = mapRef ?: return@LaunchedEffect
-        val currentStyleUri = map.style?.uri
-        if (currentStyleUri != null && currentStyleUri != styleUrl) {
-            styleReady = false
-            map.setStyle(Style.Builder().fromUri(styleUrl)) { style ->
-                ensureOverlaySourcesAndLayers(style)
-                activateLocationComponent(map, style)
-                styleReady = true
-            }
+        styleReady = false
+        map.setStyle(Style.Builder().fromUri(styleUrl)) { style ->
+            ensureOverlaySourcesAndLayers(style)
+            activateLocationComponent(map, style)
+            styleReady = true
         }
     }
 
     // Fallback offline empty grid style if remote style fails on cold offline launch
-    DisposableEffect(mapView) {
+    DisposableEffect(mapView, mapRef, styleUrl, installedStyle) {
         val listener = MapView.OnDidFailLoadingMapListener {
             val map = mapRef ?: return@OnDidFailLoadingMapListener
-            if (map.style == null) {
-                map.setStyle(Style.Builder().fromJson(OFFLINE_FALLBACK_STYLE_JSON)) { style ->
+            if (!styleReady && !fallbackUsed) {
+                fallbackUsed = true
+                val fallback = if (installedStyle != null && installedStyle != styleUrl) {
+                    Style.Builder().fromUri(installedStyle)
+                } else {
+                    Style.Builder().fromJson(OFFLINE_FALLBACK_STYLE_JSON)
+                }
+                map.setStyle(fallback) { style ->
                     ensureOverlaySourcesAndLayers(style)
                     activateLocationComponent(map, style)
                     styleReady = true
